@@ -1,0 +1,90 @@
+# Sistem Pelaporan dan Monitoring Akar Global Inisiatif
+
+Aplikasi internal berbasis Laravel 12, Blade, Vite, dan MySQL 8.4. Satu program dapat memuat beberapa kegiatan. Setiap kegiatan memiliki daftar dokumen dan alur persetujuan tersendiri untuk tahap Sebelum Kegiatan dan Sesudah Kegiatan.
+
+## Menjalankan dengan Docker Compose
+
+Siapkan Docker Compose v2, Node.js 22.12+ dan npm. Jalankan dari direktori proyek.
+
+```bash
+bash scripts/setup-cloud.sh
+docker compose up -d --wait app
+```
+
+Buka `http://localhost:3000/masuk` di mesin yang menjalankan Docker. Ubah `AGI_PORT` di `.env` jika port 3000 sudah dipakai.
+
+Skrip membuat `.env` dan kata sandi MySQL lokal jika `.env` belum ada, memasang dependensi dari lockfile, menjalankan Vite, membangun PHP 8.4 dengan `pdo_mysql`, membuat kunci aplikasi, dan menjalankan migrasi. MySQL menggunakan volume Docker `mysql-data`. Berkas dokumen disimpan di `storage/app/private` dan diunduh melalui rute yang memeriksa akses pengguna. Pertahankan volume MySQL, folder privat, dan `APP_KEY` saat mencadangkan instalasi.
+
+Jika menyiapkan `.env` sendiri dari `.env.example`, isi `DB_PASSWORD` sebelum menjalankan Compose. Pengaturan `DB_HOST=mysql` mengarah ke layanan MySQL di jaringan Docker. Ubah kredensial sebelum inisialisasi pertama. Perubahan variabel inisialisasi MySQL tidak mengganti akun yang sudah ada di volume.
+
+### Data dan akun contoh
+
+Untuk instalasi lokal yang baru, isi `AGI_DEMO_PASSWORD` di `.env` dengan kata sandi khusus demo (minimal 12 karakter), lalu jalankan:
+
+```bash
+docker compose run --rm app php artisan migrate --seed
+```
+
+Seeder membuat Program 30.30 dan 40.10 dengan total lima kegiatan, enam akun, serta contoh dokumen dan riwayat. Menjalankan seeder kembali menjaga akun, data, dan kata sandi yang sudah ada. Semua akun contoh menggunakan kata sandi yang diisi saat seeding pertama.
+
+| Email | Peran |
+| --- | --- |
+| `director@akar.test` | Direktur Utama |
+| `program@akar.test` | Manager Program |
+| `mel@akar.test` | Manager MEL |
+| `finance@akar.test` | Tim Keuangan |
+| `lead@akar.test` | Kepala Program Kerja |
+| `field@akar.test` | Staf Lapangan |
+
+Kepala Program Kerja dan Staf Lapangan contoh ditugaskan ke Program 30.30. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program, lalu sebagai Manager MEL.
+
+Untuk instalasi tanpa data contoh, buat akun Manager MEL pertama melalui perintah interaktif ini. Manager MEL dapat membuat akun lain dari menu **Pengguna**.
+
+```bash
+docker compose exec app php artisan agi:create-mel mel@organisasi.example "Manager MEL"
+```
+
+### Menjalankan tanpa Docker
+
+Siapkan PHP 8.4 dengan `pdo_mysql` dan ekstensi yang diperiksa Composer, Composer 2, Node.js 22.12+, dan MySQL 8.4. Buat database dan akun MySQL untuk aplikasi. Salin `.env.example` ke `.env`, lalu isi `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` sesuai server MySQL.
+
+```bash
+composer install
+npm ci
+npm run build
+php artisan key:generate
+php artisan migrate
+php artisan serve --host=127.0.0.1 --port=3000
+```
+
+Untuk memuat contoh, isi `AGI_DEMO_PASSWORD` dan jalankan `php artisan db:seed`. PHP CLI dalam Docker mendukung unggahan hingga 25 MB. Untuk PHP lokal, seimbangkan `upload_max_filesize` dan `post_max_size` dengan batas unggahan di menu **Pengaturan**.
+
+Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan document root ke `public/`, gunakan HTTPS, aktifkan `SESSION_SECURE_COOKIE=true`, dan simpan dokumen di luar document root. Gunakan akun sungguhan dan konfigurasi terpisah dari demo.
+
+## Alur kerja
+
+- Manager Program membuat program dan kegiatan serta menyusun persyaratan dokumen Program dan Keuangan. Manager MEL dan Manager Program mengatur akses tim dari halaman program.
+- Tim mengajukan dokumen langsung. Pemeriksa ditentukan dari jenis dokumen. Revisi menyimpan catatan dan pengajuan ulang membuat versi baru.
+- Masing-masing tahap memerlukan persetujuan Manager Program lalu Manager MEL. Tahap tanpa daftar dokumen tertahan sampai Manager Program menetapkan daftar atau menandai tahap tanpa dokumen. Tahap yang dikembalikan dengan dokumen mengharuskan pemeriksaan ulang atas dokumen yang dipilih. Tahap tanpa dokumen menggunakan catatan perbaikan dari tim.
+- Setelah tahap Sebelum Kegiatan disetujui, tim atau Manager Program dapat memulai kegiatan, lalu menandai akhir pelaksanaan untuk membuka tahap Sesudah Kegiatan. Kegiatan berstatus **Selesai** setelah persetujuan tahap Sesudah Kegiatan.
+- Dasbor menampilkan pekerjaan yang perlu ditangani, status kegiatan, kelengkapan tiap tahap, penanggung jawab, dan tenggat. Catatan keputusan dokumen dan keputusan tahap tersimpan terpisah.
+
+## Pengujian
+
+Gunakan database khusus `agi_test`. Compose menjalankan MySQL pengujian sebagai layanan terpisah dengan volume sementara. Pengujian Laravel dapat membuat ulang skema database tersebut.
+
+```bash
+cp -n .env.testing.example .env.testing
+docker compose run --rm --no-deps app php artisan key:generate --env=testing
+docker compose --profile test up -d --wait mysql-test
+docker compose run --rm --no-deps app php artisan test
+npm run build
+```
+
+Jika menjalankan pengujian tanpa Docker, arahkan `.env.testing` ke MySQL pengujian dan buat database khusus bernama `agi_test` dengan pengguna terpisah. Test suite memeriksa nama database dan driver sebelum migrasi.
+
+Pengujian mencakup login, akses tiap peran, unggah dan pemeriksaan, persetujuan bertahap, riwayat revisi, kegiatan yang tetap independen, serta penolakan akses lintas program termasuk tautan unduhan. Alur masuk, pengajuan ulang, pemeriksaan, dan persetujuan juga dijalankan di Chromium pada 1440 × 1000 dan 390 × 844.
+
+## Aset identitas
+
+Halaman masuk menggunakan bidang merah dan identitas teks sementara. Logo dan foto resmi tidak tersedia di repositori dan akses ke `akar.or.id` dari lingkungan cloud ditolak. Untuk memakai logo resmi, letakkan berkas di `public/brand/akar-logo.svg`. Untuk foto dokumentasi resmi di halaman masuk, letakkan JPEG di `public/brand/dokumentasi-akar.jpg`.

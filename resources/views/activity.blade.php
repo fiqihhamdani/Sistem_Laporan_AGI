@@ -1,0 +1,201 @@
+<x-layout :title="$activity->name" section="Kegiatan">
+    @php
+        $user = auth()->user();
+        $manager = $user->role === \App\Enums\Role::Program;
+        $team = $user->role->isAssignedTeam();
+        $configurable = $manager && \App\Services\Workflow::isConfigurable($stage);
+        $canDecide = \App\Services\Workflow::canDecide($user, $stage);
+    @endphp
+    <a class="back-link" href="{{ route('program', $activity->program) }}">← Program {{ $activity->program->code }} · {{ $activity->program->name }}</a>
+    <div class="page-heading activity-heading">
+        <div><x-status :state="$status" :label="\App\Models\Activity::STATUSES[$status]" /><h1>{{ $activity->name }}</h1></div>
+        <div class="actions">
+            @if($manager)<a class="button secondary" href="{{ route('activity.edit', [$activity->program, $activity]) }}">Ubah kegiatan</a>@endif
+            @if(($manager || $team) && in_array($status, ['ready', 'running'], true))
+                <form method="post" action="{{ route('activity.lifecycle', [$activity, $status === 'ready' ? 'start' : 'end']) }}">@csrf
+                    <button class="button primary">{{ $status === 'ready' ? 'Mulai kegiatan' : 'Akhiri pelaksanaan' }} <x-icon name="arrow" :size="16" /></button>
+                </form>
+            @endif
+        </div>
+    </div>
+    <dl class="activity-meta">
+        <div><dt>Jadwal</dt><dd>{{ $activity->scheduled_on?->translatedFormat('d F Y') ?? 'Belum dijadwalkan' }}</dd></div>
+        <div><dt>Lokasi</dt><dd>{{ $activity->location ?: 'Belum ditetapkan' }}</dd></div>
+        <div><dt>Tenggat</dt><dd>{{ $activity->deadline?->translatedFormat('d F Y') ?? '—' }}</dd></div>
+        <div><dt>Tim program</dt><dd>{{ $activity->program->users->pluck('name')->join(', ') ?: 'Belum ada penugasan' }}</dd></div>
+    </dl>
+    <nav class="phase-nav" aria-label="Tahap kegiatan">
+        @foreach(['before', 'after'] as $phase)
+            @php $tab = $activity->stage($phase); @endphp
+            <a href="{{ route('activity', ['activity' => $activity, 'tahap' => $phase]) }}" @class(['phase-tab', 'active' => $phase === $stage->phase]) @if($phase === $stage->phase) aria-current="page" @endif>
+                <span>{{ $tab->label() }}</span><span class="phase-percentage">{{ $tab->progress() }}%</span>
+            </a>
+        @endforeach
+    </nav>
+
+    <div class="activity-grid">
+        <section aria-labelledby="dokumen-heading">
+            <div class="section-heading"><h2 id="dokumen-heading">Dokumen wajib</h2><span class="total-label">{{ $stage->documents->count() }} dokumen</span></div>
+            @if(!$stage->isActive())
+                <p class="flash neutral">Pengajuan dokumen dibuka setelah tim mengakhiri pelaksanaan kegiatan.</p>
+            @endif
+            @if($stage->state === 'returned')
+                @php $returned = $stage->decisions->firstWhere('decision', 'return'); @endphp
+                <div class="revision-note"><strong>Catatan perbaikan tahap</strong><p>{{ $returned?->note }}</p><small>{{ $returned?->actor_name }} · {{ $returned?->actor_role->label() }}</small></div>
+            @endif
+            <div class="panel doc-list">
+                @forelse($stage->documents as $document)
+                    @php
+                        $canUpload = $team && \App\Services\Workflow::canSubmit($document);
+                        $canReview = $document->state === 'pending' && $user->can('review', $document);
+                        $version = $document->versions->first();
+                    @endphp
+                    <details id="dokumen-{{ $document->id }}" class="document" {{ $document->state === 'revision' ? 'open' : '' }}>
+                        <summary>
+                            <span class="file-icon"><x-icon name="file" :size="19" /></span>
+                            <span class="doc-name"><strong>{{ $document->name }}</strong><small>{{ $document->kind === 'finance' ? 'Keuangan' : 'Program' }} @if($version) · Versi {{ $version->number }} @endif</small></span>
+                            <x-status :state="$document->state" :label="\App\Models\Document::STATUSES[$document->state]" />
+                            <x-icon name="down" :size="17" />
+                        </summary>
+                        <div class="details-body doc-body">
+                            <dl class="doc-meta">
+                                <div><dt>Penanggung jawab saat ini</dt><dd>{{ match($document->state) {
+                                    'pending' => $document->reviewer()->label(),
+                                    'missing', 'revision' => 'Tim program',
+                                    default => 'Pemeriksaan selesai',
+                                } }}</dd></div>
+                                <div><dt>Tenggat</dt><dd>{{ ($document->deadline ?? $activity->deadline)?->translatedFormat('d F Y') ?? '—' }}</dd></div>
+                            </dl>
+                            @if($document->revision_note)<div class="revision-note"><strong>{{ $document->name }} perlu direvisi</strong><p>{{ $document->revision_note }}</p></div>@endif
+                            @if($canUpload)
+                                <form class="inline-form" method="post" enctype="multipart/form-data" action="{{ route('document.submit', $document) }}">
+                                    @csrf
+                                    <label>Pilih dokumen <small class="muted">PDF, DOCX, XLSX, JPG, PNG · Maks. {{ $uploadLimit }} MB</small><input type="file" name="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" required></label>
+                                    <button class="button primary">{{ $document->state === 'revision' ? 'Ajukan ulang dokumen' : 'Ajukan dokumen' }}</button>
+                                </form>
+                            @endif
+                            @if($canReview)
+                                <form class="form-stack decision-form" method="post" action="{{ route('document.review', $document) }}">
+                                    @csrf
+                                    <input type="hidden" name="version_id" value="{{ $version->id }}">
+                                    <label>Catatan pemeriksaan<textarea name="note" rows="2" maxlength="3000" placeholder="Wajib untuk permintaan revisi"></textarea></label>
+                                    <div class="actions">
+                                        <button class="button primary" name="decision" value="approve">Setujui dokumen</button>
+                                        <button class="button secondary" name="decision" value="return">Minta revisi</button>
+                                    </div>
+                                </form>
+                            @endif
+                            @if($version)
+                                <h3 class="history-title">Riwayat versi</h3>
+                                <ol class="history">
+                                    @foreach($document->versions as $entry)
+                                        <li>
+                                            <a class="text-link" href="{{ route('document.download', $entry) }}"><x-icon name="download" :size="16" /> Versi {{ $entry->number }} · {{ $entry->filename }}</a>
+                                            <small>{{ $entry->submitter_name }} · {{ $entry->created_at->translatedFormat('d M Y, H:i') }} WIB</small>
+                                            @if($entry->review)
+                                                <span>{{ $entry->review->actor_name }} · {{ $entry->review->actor_role->label() }} · {{ $entry->review->decision === 'approve' ? 'Menyetujui' : 'Meminta revisi' }}</span>
+                                                <small>{{ $entry->review->created_at->translatedFormat('d M Y, H:i') }} WIB</small>
+                                                @if($entry->review->note)<p>{{ $entry->review->note }}</p>@endif
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            @endif
+                            @if($configurable && $document->state === 'missing')
+                                <form method="post" action="{{ route('document.remove', $document) }}">@csrf<button class="button secondary small">Hapus persyaratan</button></form>
+                            @endif
+                        </div>
+                    </details>
+                @empty
+                    <p class="empty">{{ $stage->no_documents ? 'Tahap ini ditetapkan tanpa dokumen wajib.' : 'Daftar dokumen belum ditetapkan oleh Manager Program.' }}</p>
+                @endforelse
+            </div>
+            @if($configurable)
+                <details class="panel requirement">
+                    <summary><strong><x-icon name="plus" :size="17" /> Tambah dokumen wajib</strong><x-icon name="down" :size="17" /></summary>
+                    <div class="details-body">
+                        <form class="form-stack" method="post" action="{{ route('stage.requirement', $stage) }}">
+                            @csrf
+                            <label>Nama dokumen<input name="name" required maxlength="160"></label>
+                            <div class="form-grid">
+                                <label>Jenis<select name="kind"><option value="program">Program</option><option value="finance">Keuangan</option></select></label>
+                                <label>Tenggat (opsional)<input type="date" name="deadline"></label>
+                            </div>
+                            <button class="button primary">Tambah dokumen</button>
+                        </form>
+                        @if($stage->documents->isEmpty() && !$stage->no_documents)
+                            <form method="post" action="{{ route('stage.no-documents', $stage) }}" class="separated">@csrf<button class="button secondary">Tetapkan tanpa dokumen wajib</button></form>
+                        @endif
+                    </div>
+                </details>
+            @endif
+        </section>
+
+        <aside id="alur" aria-labelledby="alur-heading">
+            <div class="section-heading"><h2 id="alur-heading">Persetujuan tahap</h2></div>
+            <div class="panel stage-panel">
+                <x-progress :stage="$stage" />
+                <ol class="steps">
+                    @php $programApproved = in_array($stage->state, ['mel', 'approved'], true); @endphp
+                    @php $melApproved = $stage->state === 'approved'; @endphp
+                    <li @class(['step', 'complete' => $programApproved, 'current' => !$programApproved && $stage->readyForFinal()])>
+                        <span class="step-marker">@if($programApproved)<x-icon name="check" :size="15" />@else 1 @endif</span>
+                        <div><strong>Manager Program</strong><small>{{ $programApproved ? 'Disetujui' : ($stage->readyForFinal() ? 'Menunggu keputusan' : 'Menunggu kelengkapan tahap') }}</small></div>
+                    </li>
+                    <li @class(['step', 'complete' => $melApproved, 'current' => $stage->state === 'mel'])>
+                        <span class="step-marker">@if($melApproved)<x-icon name="check" :size="15" />@else 2 @endif</span>
+                        <div><strong>Manager MEL</strong><small>{{ $melApproved ? 'Disetujui' : ($stage->state === 'mel' ? 'Menunggu keputusan' : 'Menunggu Manager Program') }}</small></div>
+                    </li>
+                </ol>
+                @if($canDecide)
+                    <form method="post" action="{{ route('stage.decide', $stage) }}" class="stage-approve">
+                        @csrf
+                        <input type="hidden" name="previous_decision" value="{{ $stage->decisions->first()?->id ?? 0 }}">
+                        <button class="button primary" name="decision" value="approve"><x-icon name="check" :size="18" /> Setujui tahap</button>
+                    </form>
+                    <details class="return-panel">
+                        <summary>Kembalikan tahap <x-icon name="down" :size="16" /></summary>
+                        <form method="post" action="{{ route('stage.decide', $stage) }}" class="details-body form-stack">
+                            @csrf
+                            <input type="hidden" name="previous_decision" value="{{ $stage->decisions->first()?->id ?? 0 }}">
+                            @if($stage->documents->isNotEmpty())
+                                <fieldset><legend>Dokumen yang perlu diperbaiki</legend>
+                                    @foreach($stage->documents as $document)
+                                        <label class="checkbox"><input type="checkbox" name="documents[]" value="{{ $document->id }}"> {{ $document->name }}</label>
+                                    @endforeach
+                                </fieldset>
+                            @endif
+                            <label>Alasan perbaikan<textarea name="note" required maxlength="3000" rows="3"></textarea></label>
+                            <button class="button secondary" name="decision" value="return">Kirim permintaan perbaikan</button>
+                        </form>
+                    </details>
+                @endif
+                @if($team && $stage->no_documents && $stage->state === 'returned')
+                    <form method="post" action="{{ route('stage.address', $stage) }}" class="form-stack">
+                        @csrf
+                        <label>Jelaskan perbaikan<textarea name="note" required maxlength="3000" rows="3"></textarea></label>
+                        <button class="button primary">Ajukan ulang tahap</button>
+                    </form>
+                @endif
+            </div>
+            <details class="panel stage-history">
+                <summary><strong>Riwayat persetujuan</strong><x-icon name="down" :size="17" /></summary>
+                <div class="details-body">
+                    <ol class="history">
+                        @forelse($stage->decisions as $decision)
+                            <li>
+                                <strong>{{ match($decision->decision) {'approve' => 'Menyetujui tahap', 'return' => 'Mengembalikan tahap', default => 'Mengajukan ulang tahap'} }}</strong>
+                                <span>{{ $decision->actor_name }} · {{ $decision->actor_role->label() }}</span>
+                                <small>{{ $decision->created_at->translatedFormat('d M Y, H:i') }} WIB</small>
+                                @if($decision->document_names)<span>{{ implode(', ', $decision->document_names) }}</span>@endif
+                                @if($decision->note)<p>{{ $decision->note }}</p>@endif
+                            </li>
+                        @empty
+                            <li>Belum ada keputusan tahap.</li>
+                        @endforelse
+                    </ol>
+                </div>
+            </details>
+        </aside>
+    </div>
+</x-layout>

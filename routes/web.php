@@ -1,0 +1,52 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ManagementController;
+use App\Http\Controllers\MonitoringController;
+use App\Http\Controllers\WorkflowController;
+use App\Http\Middleware\ActiveAccount;
+use Illuminate\Support\Facades\Route;
+
+Route::view('/masuk', 'login')->middleware('guest')->name('login');
+Route::post('/masuk', [AuthController::class, 'login'])->middleware(['guest', 'throttle:8,1'])->name('login.submit');
+
+Route::middleware(['auth', ActiveAccount::class])->group(function () {
+    Route::get('/', [MonitoringController::class, 'dashboard'])->name('dashboard');
+    Route::post('/keluar', [AuthController::class, 'logout'])->name('logout');
+    Route::view('/akun', 'account')->name('account');
+    Route::post('/akun', [AuthController::class, 'password'])->name('account.password');
+
+    Route::get('/program', [MonitoringController::class, 'programs'])->name('programs');
+    Route::get('/program/baru', [ManagementController::class, 'programForm'])->name('program.new');
+    Route::post('/program', [ManagementController::class, 'saveProgram'])->name('program.create');
+    Route::get('/program/{program}', [MonitoringController::class, 'program'])->name('program');
+    Route::get('/program/{program}/ubah', [ManagementController::class, 'programForm'])->name('program.edit');
+    Route::post('/program/{program}/ubah', [ManagementController::class, 'saveProgram'])->name('program.save');
+    Route::get('/program/{program}/tim', [ManagementController::class, 'assignForm'])->name('program.team');
+    Route::post('/program/{program}/tim', [ManagementController::class, 'assign'])->name('program.assign');
+
+    Route::get('/kegiatan', [MonitoringController::class, 'activities'])->name('activities');
+    Route::get('/kegiatan/{activity}', [MonitoringController::class, 'activity'])->name('activity');
+    Route::get('/program/{program}/kegiatan/baru', [ManagementController::class, 'activityForm'])->name('activity.new');
+    Route::post('/program/{program}/kegiatan', [ManagementController::class, 'saveActivity'])->name('activity.create');
+    Route::get('/program/{program}/kegiatan/{activity}/ubah', [ManagementController::class, 'activityForm'])->name('activity.edit');
+    Route::post('/program/{program}/kegiatan/{activity}/ubah', [ManagementController::class, 'saveActivity'])->name('activity.save');
+    Route::post('/kegiatan/{activity}/{action}', [WorkflowController::class, 'lifecycle'])->whereIn('action', ['start', 'end'])->name('activity.lifecycle');
+
+    Route::post('/tahap/{stage}/dokumen', [WorkflowController::class, 'requirement'])->name('stage.requirement');
+    Route::post('/tahap/{stage}/tanpa-dokumen', [WorkflowController::class, 'noDocuments'])->name('stage.no-documents');
+    Route::post('/tahap/{stage}/keputusan', [WorkflowController::class, 'decide'])->name('stage.decide');
+    Route::post('/tahap/{stage}/perbaikan', [WorkflowController::class, 'address'])->name('stage.address');
+    Route::post('/dokumen/{document}/hapus', [WorkflowController::class, 'removeRequirement'])->name('document.remove');
+    Route::post('/dokumen/{document}/ajukan', [WorkflowController::class, 'submit'])->name('document.submit');
+    Route::post('/dokumen/{document}/periksa', [WorkflowController::class, 'review'])->name('document.review');
+    Route::get('/dokumen/versi/{version}/unduh', [WorkflowController::class, 'download'])->name('document.download');
+
+    Route::get('/pengguna', [ManagementController::class, 'users'])->name('users');
+    Route::get('/pengguna/baru', [ManagementController::class, 'userForm'])->name('user.new');
+    Route::post('/pengguna', [ManagementController::class, 'saveUser'])->name('user.create');
+    Route::get('/pengguna/{account}/ubah', [ManagementController::class, 'userForm'])->name('user.edit');
+    Route::post('/pengguna/{account}/ubah', [ManagementController::class, 'saveUser'])->name('user.save');
+    Route::get('/pengaturan', [ManagementController::class, 'settings'])->name('settings');
+    Route::post('/pengaturan', [ManagementController::class, 'saveSettings'])->name('settings.save');
+});

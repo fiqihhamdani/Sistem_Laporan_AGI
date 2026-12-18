@@ -1,0 +1,243 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Role;
+use App\Models\Activity;
+use App\Models\Document;
+use App\Models\Program;
+use App\Models\Stage;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class WorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $field;
+
+    private User $lead;
+
+    private User $manager;
+
+    private User $mel;
+
+    private User $finance;
+
+    private User $director;
+
+    private Program $program;
+
+    private Activity $activity;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        foreach (['field' => Role::Field, 'lead' => Role::Lead, 'manager' => Role::Program,
+            'mel' => Role::Mel, 'finance' => Role::Finance, 'director' => Role::Director] as $property => $role) {
+            $this->$property = User::create([
+                'email' => $property.'@akar.test', 'name' => ucfirst($property),
+                'role' => $role, 'password' => 'TestPassword123!',
+            ]);
+        }
+        $this->program = Program::create(['code' => '30.30', 'name' => 'Program Organisasi']);
+        $this->program->users()->attach([$this->field->id, $this->lead->id]);
+        $this->activity = $this->activity($this->program, 'Pelatihan Manajemen Organisasi');
+    }
+
+    public function test_login_and_active_user_middleware(): void
+    {
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->post(route('login.submit'), [
+            'email' => $this->field->email, 'password' => 'TestPassword123!',
+        ])->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($this->field);
+        $this->get(route('dashboard'))->assertOk()->assertSee($this->activity->name);
+        $this->field->update(['active' => false]);
+        $this->actingAs($this->field)->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_direct_submission_routes_to_typed_reviewers(): void
+    {
+        $stage = $this->activity->stage('before');
+        $programDoc = $stage->documents()->create(['name' => 'Agenda', 'kind' => 'program']);
+        $finDoc = $stage->documents()->create(['name' => 'RAB', 'kind' => 'finance']);
+        $this->upload($this->field, $programDoc)->assertSessionHasNoErrors();
+        $this->upload($this->lead, $finDoc)->assertSessionHasNoErrors();
+        $this->assertSame($this->field->id, $programDoc->versions()->first()->submitted_by);
+        $this->assertSame('pending', $programDoc->fresh()->state);
+        $this->actingAs($this->finance)->get(route('dashboard'))->assertOk()->assertSee('RAB')->assertDontSee('Agenda');
+        $this->actingAs($this->manager)->get(route('dashboard'))->assertOk()->assertSee('Agenda');
+        $this->review($this->finance, $programDoc)->assertForbidden();
+        $this->review($this->manager, $finDoc)->assertForbidden();
+        $this->review($this->finance, $finDoc, 'return')->assertSessionHasErrors('note');
+        $this->review($this->finance, $finDoc)->assertSessionHasNoErrors();
+        $this->review($this->manager, $programDoc)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('document_reviews', 2);
+        $this->assertDatabaseCount('stage_decisions', 0);
+    }
+
+    public function test_full_lifecycle_requires_each_final_approval_even_at_full_progress(): void
+    {
+        $before = $this->activity->stage('before');
+        $doc = $before->documents()->create(['name' => 'Agenda', 'kind' => 'program']);
+        $this->decide($this->manager, $before)->assertSessionHasErrors('workflow');
+        $this->upload($this->field, $doc);
+        $this->review($this->manager, $doc);
+        $this->assertSame(100, $before->fresh()->progress());
+        $this->assertSame('held', $this->activity->fresh()->status());
+        $this->actingAs($this->director)->get(route('dashboard'))->assertOk()
+            ->assertSee('1 dari 1 dokumen disetujui')->assertSee('Menunggu persetujuan akhir Manager Program');
+        $this->decide($this->mel, $before)->assertSessionHasErrors('workflow');
+        $this->decide($this->manager, $before)->assertSessionHasNoErrors();
+        $this->assertSame('held', $this->activity->fresh()->status());
+        $this->actingAs($this->field)->get(route('activity', $this->activity))->assertOk()->assertSee('Menunggu persetujuan akhir Manager MEL');
+        $this->actingAs($this->field)->post(route('activity.lifecycle', [$this->activity, 'start']))->assertSessionHasErrors('workflow');
+        $this->decide($this->mel, $before)->assertSessionHasNoErrors();
+        $this->assertSame('ready', $this->activity->fresh()->status());
+        $after = $this->activity->stage('after');
+        $report = $after->documents()->create(['name' => 'Bukti Biaya', 'kind' => 'finance']);
+        $this->actingAs($this->lead)->post(route('activity.lifecycle', [$this->activity, 'start']))->assertSessionHasNoErrors();
+        $this->assertSame('running', $this->activity->fresh()->status());
+        $this->upload($this->field, $report)->assertSessionHasErrors('workflow');
+        $this->actingAs($this->lead)->post(route('activity.lifecycle', [$this->activity, 'end']))->assertSessionHasNoErrors();
+        $this->assertSame('reporting', $this->activity->fresh()->status());
+        $this->upload($this->field, $report)->assertSessionHasNoErrors();
+        $this->review($this->finance, $report)->assertSessionHasNoErrors();
+        $this->decide($this->manager, $after)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $after)->assertSessionHasNoErrors();
+        $this->assertSame('done', $this->activity->fresh()->status());
+        $this->assertDatabaseCount('stage_decisions', 4);
+    }
+
+    public function test_document_and_stage_revisions_preserve_history_restart_approval_and_isolate_activities(): void
+    {
+        $stage = $this->activity->stage('before');
+        $doc = $stage->documents()->create(['name' => 'RAB', 'kind' => 'finance']);
+        $other = $this->activity($this->program, 'Pertemuan Evaluasi');
+        $otherStage = $other->stage('before');
+        $this->actingAs($this->manager)->post(route('stage.no-documents', $otherStage))->assertSessionHasNoErrors();
+        $this->upload($this->field, $doc)->assertSessionHasNoErrors();
+        $first = $doc->versions()->first();
+        $this->review($this->finance, $doc, 'return', 'Rinci transportasi.')->assertSessionHasNoErrors();
+        $this->actingAs($this->field)->get(route('activity', $this->activity))->assertSee('Rinci transportasi.');
+        $this->upload($this->field, $doc)->assertSessionHasNoErrors();
+        $this->assertSame('pending', $doc->fresh()->state);
+        $this->assertSame('Rinci transportasi.', $first->review->note);
+        $this->actingAs($this->finance)->post(route('document.review', $doc), [
+            'version_id' => $first->id, 'decision' => 'approve',
+        ])->assertSessionHasErrors('workflow');
+        $this->review($this->finance, $doc)->assertSessionHasNoErrors();
+        $this->decide($this->manager, $stage)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $stage, 'return', 'Lampirkan rincian biaya.', [$doc->id])->assertSessionHasNoErrors();
+        $this->assertSame('revision', $doc->fresh()->state);
+        $this->assertSame('returned', $stage->fresh()->state);
+        $this->decide($this->manager, $otherStage)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $otherStage)->assertSessionHasNoErrors();
+        $this->assertSame('ready', $other->fresh()->status());
+        $this->actingAs($this->lead)->get(route('activity', $this->activity))->assertSee('Lampirkan rincian biaya.');
+        $this->upload($this->lead, $doc)->assertSessionHasNoErrors();
+        $this->review($this->finance, $doc)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $stage)->assertSessionHasErrors('workflow');
+        $this->decide($this->manager, $stage)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $stage)->assertSessionHasNoErrors();
+        $this->assertSame('ready', $this->activity->fresh()->status());
+        $this->assertSame(3, $doc->versions()->count());
+    }
+
+    public function test_empty_stage_must_be_explicit_and_returned_empty_stage_requires_resubmission(): void
+    {
+        $stage = $this->activity->stage('before');
+        $this->decide($this->manager, $stage)->assertSessionHasErrors('workflow');
+        $this->actingAs($this->manager)->post(route('stage.no-documents', $stage))->assertSessionHasNoErrors();
+        $this->decide($this->manager, $stage, 'return', 'Perbarui jadwal tim.')->assertSessionHasNoErrors();
+        $this->decide($this->manager, $stage)->assertSessionHasErrors('workflow');
+        $this->actingAs($this->field)->post(route('stage.address', $stage), ['note' => 'Tim mengonfirmasi jadwal baru.'])
+            ->assertSessionHasNoErrors();
+        $this->decide($this->manager, $stage)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $stage)->assertSessionHasNoErrors();
+    }
+
+    public function test_assignment_limits_search_details_downloads_and_mutations(): void
+    {
+        $otherProgram = Program::create(['code' => '40.10', 'name' => 'Sumber Daya Alam']);
+        $otherActivity = $this->activity($otherProgram, 'Kunjungan Hutan Desa');
+        $doc = $otherActivity->stage('before')->documents()->create(['name' => 'Data Hutan', 'kind' => 'program']);
+        $otherProgram->users()->attach($this->field);
+        $this->upload($this->field, $doc)->assertSessionHasNoErrors();
+        $version = $doc->versions()->firstOrFail();
+        $this->actingAs($this->field)->get(route('document.download', $version))->assertOk()->assertDownload('contoh.pdf');
+        $otherProgram->users()->detach($this->field);
+        foreach ([$this->field, $this->lead] as $user) {
+            $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertDontSee('Sumber Daya Alam');
+            $this->get(route('programs', ['q' => '40.10']))->assertOk()->assertDontSee('Sumber Daya Alam');
+            $this->get(route('activities', ['q' => 'Hutan']))->assertOk()->assertDontSee('Kunjungan Hutan Desa');
+            $this->get(route('program', $otherProgram))->assertNotFound();
+            $this->get(route('activity', $otherActivity))->assertNotFound();
+            $this->get(route('document.download', $version))->assertNotFound();
+            $this->post(route('document.submit', $doc))->assertNotFound();
+        }
+        $this->actingAs($this->director)->get(route('document.download', $version))->assertOk();
+        $this->post(route('stage.no-documents', $otherActivity->stage('before')))->assertForbidden();
+    }
+
+    public function test_management_account_settings_and_team_permissions(): void
+    {
+        $this->actingAs($this->field)->post(route('program.create'), ['code' => 'X', 'name' => 'X'])->assertForbidden();
+        $this->actingAs($this->manager)->post(route('program.create'), ['code' => '20.10', 'name' => 'Program Baru'])->assertSessionHasNoErrors();
+        $program = Program::where('code', '20.10')->firstOrFail();
+        $this->post(route('activity.create', $program), ['name' => 'Pelatihan Baru'])->assertSessionHasNoErrors();
+        $new = $program->activities()->firstOrFail();
+        $this->assertCount(2, $new->stages);
+        $this->post(route('stage.requirement', $new->stage('before')), ['name' => 'RAB', 'kind' => 'finance'])
+            ->assertSessionHasNoErrors();
+        $this->post(route('settings.save'), ['upload_limit_mb' => 4])->assertForbidden();
+        $this->actingAs($this->mel)->post(route('user.create'), [
+            'name' => 'Staf Baru', 'email' => 'baru@akar.test', 'role' => 'field', 'active' => '1',
+            'password' => 'TestPassword123!', 'password_confirmation' => 'TestPassword123!',
+        ])->assertSessionHasNoErrors();
+        $account = User::where('email', 'baru@akar.test')->firstOrFail();
+        $this->post(route('program.assign', $program), ['users' => [$account->id]])->assertSessionHasNoErrors();
+        $this->post(route('settings.save'), ['upload_limit_mb' => 4])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('system_settings', ['id' => 1, 'upload_limit_mb' => 4]);
+        $this->actingAs($account)->get(route('activity', $new))->assertOk();
+        $this->post(route('document.submit', $new->stage('before')->documents()->first()), [
+            'file' => UploadedFile::fake()->create('tidak-diizinkan.exe', 1),
+        ])->assertSessionHasErrors('file');
+    }
+
+    private function activity(Program $program, string $name): Activity
+    {
+        $activity = $program->activities()->create(['name' => $name]);
+        $activity->stages()->createMany([['phase' => 'before'], ['phase' => 'after']]);
+
+        return $activity;
+    }
+
+    private function upload(User $user, Document $doc)
+    {
+        return $this->actingAs($user)->post(route('document.submit', $doc), [
+            'file' => new UploadedFile(database_path('seeders/dokumen-contoh.pdf'), 'contoh.pdf', null, null, true),
+        ]);
+    }
+
+    private function review(User $user, Document $doc, string $decision = 'approve', ?string $note = null)
+    {
+        return $this->actingAs($user)->post(route('document.review', $doc), [
+            'decision' => $decision, 'note' => $note, 'version_id' => $doc->versions()->first()->id,
+        ]);
+    }
+
+    private function decide(User $user, Stage $stage, string $decision = 'approve', ?string $note = null, array $documents = [])
+    {
+        return $this->actingAs($user)->post(route('stage.decide', $stage), [
+            'decision' => $decision, 'note' => $note, 'documents' => $documents,
+            'previous_decision' => (int) $stage->decisions()->reorder()->max('id'),
+        ]);
+    }
+}

@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Role;
+use App\Models\Activity;
+use App\Models\Program;
+use App\Models\SystemSetting;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+
+class ManagementController extends Controller
+{
+    public function programForm(?Program $program = null)
+    {
+        Gate::authorize('manage', Program::class);
+
+        return view('edit-program', ['program' => $program ?? new Program]);
+    }
+
+    public function saveProgram(Request $request, ?Program $program = null)
+    {
+        Gate::authorize('manage', Program::class);
+        $fields = $request->validate([
+            'code' => ['required', 'string', 'max:32', Rule::unique('programs')->ignore($program?->id)],
+            'name' => ['required', 'string', 'max:180'],
+            'description' => ['nullable', 'string', 'max:5000'],
+        ]);
+        $program ??= new Program;
+        $program->fill($fields)->save();
+
+        return to_route('program', $program)->with('notice', 'Program disimpan.');
+    }
+
+    public function assignForm(Program $program)
+    {
+        Gate::authorize('assign', Program::class);
+        $team = User::whereIn('role', [Role::Lead->value, Role::Field->value])->orderBy('name')->get();
+
+        return view('assign', compact('program', 'team'));
+    }
+
+    public function assign(Request $request, Program $program)
+    {
+        Gate::authorize('assign', Program::class);
+        $fields = $request->validate([
+            'users' => ['sometimes', 'array'],
+            'users.*' => ['integer', 'distinct', Rule::exists('users', 'id')->whereIn('role', [Role::Lead->value, Role::Field->value])],
+        ]);
+        DB::transaction(function () use ($program, $fields) {
+            Program::lockForUpdate()->findOrFail($program->id)->users()->sync($fields['users'] ?? []);
+        });
+
+        return to_route('program', $program)->with('notice', 'Penugasan diperbarui.');
+    }
+
+    public function activityForm(Program $program, ?Activity $activity = null)
+    {
+        Gate::authorize('manage', Program::class);
+        abort_if($activity && $activity->program_id !== $program->id, 404);
+
+        return view('edit-activity', ['program' => $program, 'activity' => $activity ?? new Activity]);
+    }
+
+    public function saveActivity(Request $request, Program $program, ?Activity $activity = null)
+    {
+        Gate::authorize('manage', Program::class);
+        abort_if($activity && $activity->program_id !== $program->id, 404);
+        $fields = $request->validate([
+            'name' => ['required', 'string', 'max:180'],
+            'location' => ['nullable', 'string', 'max:180'],
+            'scheduled_on' => ['nullable', 'date_format:Y-m-d'],
+            'deadline' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $activity = DB::transaction(function () use ($program, $activity, $fields) {
+            if ($activity) {
+                $activity->update($fields);
+
+                return $activity;
+            }
+            $activity = $program->activities()->create($fields);
+            $activity->stages()->createMany([['phase' => 'before'], ['phase' => 'after']]);
+
+            return $activity;
+        });
+
+        return to_route('activity', $activity)->with('notice', 'Kegiatan disimpan.');
+    }
+
+    public function users(Request $request)
+    {
+        $this->requireMel($request);
+        $users = User::with('programs')->orderBy('name')->paginate(15);
+
+        return view('users', compact('users'));
+    }
+
+    public function userForm(Request $request, ?User $account = null)
+    {
+        $this->requireMel($request);
+
+        return view('edit-user', ['account' => $account ?? new User]);
+    }
+
+    public function saveUser(Request $request, ?User $account = null)
+    {
+        $this->requireMel($request);
+        $fields = $request->validate([
+            'name' => ['required', 'string', 'max:180'],
+            'email' => ['required', 'email', 'max:254', Rule::unique('users')->ignore($account?->id)],
+            'role' => ['required', Rule::enum(Role::class)],
+            'active' => ['required', 'boolean'],
+            'password' => [$account ? 'nullable' : 'required', 'confirmed', Password::min(12)],
+        ]);
+        if ($account?->id === $request->user()->id) {
+            $fields['role'] = Role::Mel->value;
+            $fields['active'] = true;
+        }
+        if (empty($fields['password'])) {
+            unset($fields['password']);
+        }
+        $account ??= new User;
+        DB::transaction(function () use ($account, $fields) {
+            $roleChanged = $account->exists && $account->role->value !== $fields['role'];
+            $account->fill($fields)->save();
+            if ($roleChanged && ! $account->role->isAssignedTeam()) {
+                $account->programs()->detach();
+            }
+            if (isset($fields['password']) || ! $account->active) {
+                DB::table('sessions')->where('user_id', $account->id)->delete();
+            }
+        });
+
+        return to_route('users')->with('notice', 'Akun disimpan.');
+    }
+
+    public function settings(Request $request)
+    {
+        $this->requireMel($request);
+
+        return view('settings', ['uploadLimit' => SystemSetting::uploadLimit()]);
+    }
+
+    public function saveSettings(Request $request)
+    {
+        $this->requireMel($request);
+        $fields = $request->validate(['upload_limit_mb' => ['required', 'integer', 'between:1,25']]);
+        SystemSetting::updateOrCreate(['id' => 1], $fields);
+
+        return back()->with('notice', 'Pengaturan disimpan.');
+    }
+
+    private function requireMel(Request $request): void
+    {
+        abort_unless($request->user()->role === Role::Mel, 403);
+    }
+}
