@@ -11,4 +11,7 @@
         </div>
         <button class="button primary">Simpan kegiatan</button>
     </form>
+    @unless($activity->exists)
+        <x-default-requirements />
+    @endunless
 </x-layout>

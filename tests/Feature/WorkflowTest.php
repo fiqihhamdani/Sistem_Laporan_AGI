@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Enums\Urgency;
 use App\Models\Activity;
 use App\Models\Document;
 use App\Models\Program;
@@ -211,6 +212,117 @@ class WorkflowTest extends TestCase
         ])->assertSessionHasErrors('file');
     }
 
+    public function test_new_activity_receives_stage_defaults_and_pjum_is_reviewed_by_finance(): void
+    {
+        $this->actingAs($this->manager)->get(route('program.new'))->assertOk()->assertSee('Dokumen bawaan');
+        $this->get(route('activity.new', $this->program))->assertOk()->assertSee('Verifikasi Tim Keuangan');
+        $activity = $this->createActivityWithDefaults();
+
+        $this->assertSame(['ToR', 'Berita Acara', 'PJUM'], $activity->stage('before')->documents->pluck('name')->all());
+        $this->assertSame(['Absensi', 'Dokumentasi', 'Rencana Tindak Lanjut'], $activity->stage('after')->documents->pluck('name')->all());
+
+        $pjum = $activity->stage('before')->documents->firstWhere('name', 'PJUM');
+        $this->upload($this->field, $pjum)->assertSessionHasNoErrors();
+        $this->review($this->manager, $pjum)->assertForbidden();
+        $this->review($this->finance, $pjum)->assertSessionHasNoErrors();
+
+        $this->actingAs($this->manager)->post(route('activity.save', [$this->program, $activity]), ['name' => 'Nama Baru'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(3, $activity->stage('before')->documents()->count());
+        $this->assertSame(0, $this->activity->stage('before')->documents()->count());
+    }
+
+    public function test_photo_submission_validates_jpeg_count_and_keeps_attachments_private_across_revisions(): void
+    {
+        $activity = $this->createActivityWithDefaults();
+        $doc = $activity->stage('after')->documents->firstWhere('name', 'Dokumentasi');
+        $route = route('document.submit', $doc);
+        $this->actingAs($this->field)->post($route, ['photos' => [$this->photo('awal.jpg')]])
+            ->assertSessionHasErrors('workflow');
+
+        $activity->update(['started_at' => now()->subHour(), 'ended_at' => now()]);
+        $this->post($route, [])->assertSessionHasErrors('photos');
+        $this->post($route, ['photos' => [
+            $this->photo('satu.jpg'), $this->photo('dua.jpg'), $this->photo('tiga.jpg'), $this->photo('empat.jpg'),
+        ]])->assertSessionHasErrors('photos');
+        $this->post($route, ['photos' => [
+            new UploadedFile(database_path('seeders/dokumen-contoh.pdf'), 'palsu.jpg', 'image/jpeg', null, true),
+        ]])->assertSessionHasErrors('photos.0');
+        $this->assertSame(0, $doc->versions()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $this->post($route, ['photos' => [
+            $this->photo('satu.jpg'), $this->photo('dua.jpg'), $this->photo('tiga.jpg'),
+        ]])->assertSessionHasNoErrors();
+        $first = $doc->versions()->firstOrFail();
+        $this->assertSame('satu.jpg', $first->filename);
+        $this->assertSame(['dua.jpg', 'tiga.jpg'], $first->attachments->pluck('filename')->all());
+        foreach ($first->attachments as $attachment) {
+            Storage::disk('local')->assertExists($attachment->path);
+        }
+        $fileUrl = route('document.download-attachment', $first->attachments->first());
+        $this->actingAs($this->manager)->get($fileUrl)->assertOk()->assertDownload('dua.jpg');
+        $otherField = User::create([
+            'name' => 'Staf tanpa penugasan', 'email' => 'unassigned@akar.test', 'role' => Role::Field, 'password' => 'TestPassword123!',
+        ]);
+        $this->actingAs($otherField)->get($fileUrl)->assertNotFound();
+        $this->review($this->manager, $doc, 'return', 'Perbaiki foto.')->assertSessionHasNoErrors();
+        $this->actingAs($this->field)->post($route, ['photos' => [$this->photo('revisi.jpg')]])->assertSessionHasNoErrors();
+        $this->assertSame(0, $doc->versions()->first()->attachments()->count());
+        $this->assertSame(2, $first->attachments()->count());
+        $this->get($fileUrl)->assertOk();
+    }
+
+    public function test_follow_up_requires_urgency_and_shows_versioned_notes_to_evaluators(): void
+    {
+        $activity = $this->createActivityWithDefaults();
+        $activity->update(['started_at' => now()->subHour(), 'ended_at' => now()]);
+        $doc = $activity->stage('after')->documents->firstWhere('name', 'Rencana Tindak Lanjut');
+        $uploadUrl = route('document.submit', $doc);
+        $viewUrl = route('activity', ['activity' => $activity, 'tahap' => 'after']);
+
+        $this->upload($this->field, $doc)->assertSessionHasErrors('urgency');
+        $this->actingAs($this->field)->post($uploadUrl, [
+            'file' => $this->pdf(), 'urgency' => 'invalid',
+        ])->assertSessionHasErrors('urgency');
+
+        $this->post($uploadUrl, [
+            'file' => $this->pdf(), 'urgency' => Urgency::High->value, 'urgency_note' => 'Konfirmasi mitra pekan ini.',
+        ])->assertSessionHasNoErrors();
+
+        foreach ([$this->director, $this->manager, $this->mel] as $evaluator) {
+            $this->actingAs($evaluator)->get($viewUrl)->assertOk()
+                ->assertSee('Urgensi Tinggi')->assertSee('Konfirmasi mitra pekan ini.');
+        }
+
+        $this->review($this->manager, $doc, 'return', 'Perjelas tenggat.')->assertSessionHasNoErrors();
+        $this->actingAs($this->field)->post($uploadUrl, [
+            'file' => $this->pdf(), 'urgency' => Urgency::Critical->value, 'urgency_note' => 'Konfirmasi mitra besok.',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame([Urgency::Critical, Urgency::High], $doc->versions()->get()->pluck('urgency')->all());
+        $this->actingAs($this->mel)->get($viewUrl)->assertOk()->assertSee('Urgensi Mendesak')
+            ->assertSee('Konfirmasi mitra besok.')->assertSee('Konfirmasi mitra pekan ini.');
+    }
+
+    private function createActivityWithDefaults(): Activity
+    {
+        $this->actingAs($this->manager)
+            ->post(route('activity.create', $this->program), ['name' => 'Kegiatan dengan Dokumen Bawaan'])
+            ->assertSessionHasNoErrors();
+
+        return $this->program->activities()->where('name', 'Kegiatan dengan Dokumen Bawaan')->firstOrFail();
+    }
+
+    private function photo(string $name): UploadedFile
+    {
+        return new UploadedFile(base_path('tests/Fixtures/foto-contoh.jpg'), $name, null, null, true);
+    }
+
+    private function pdf(): UploadedFile
+    {
+        return new UploadedFile(database_path('seeders/dokumen-contoh.pdf'), 'contoh.pdf', null, null, true);
+    }
+
     private function activity(Program $program, string $name): Activity
     {
         $activity = $program->activities()->create(['name' => $name]);
@@ -222,7 +334,7 @@ class WorkflowTest extends TestCase
     private function upload(User $user, Document $doc)
     {
         return $this->actingAs($user)->post(route('document.submit', $doc), [
-            'file' => new UploadedFile(database_path('seeders/dokumen-contoh.pdf'), 'contoh.pdf', null, null, true),
+            'file' => $this->pdf(),
         ]);
     }
 

@@ -2,11 +2,19 @@
 
 namespace App\Models;
 
+use App\Enums\Urgency;
 use Illuminate\Database\Eloquent\Model;
 
 class DocumentVersion extends Model
 {
-    protected $fillable = ['number', 'path', 'filename', 'submitted_by', 'submitter_name'];
+    protected $fillable = ['number', 'path', 'filename', 'submitted_by', 'submitter_name', 'urgency', 'urgency_note'];
+
+    protected $casts = ['urgency' => Urgency::class];
+
+    public function attachments()
+    {
+        return $this->hasMany(DocumentVersionAttachment::class)->orderBy('id');
+    }
 
     public function document()
     {

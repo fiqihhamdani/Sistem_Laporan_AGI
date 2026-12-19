@@ -308,3 +308,14 @@ legend { font-size: .85rem; font-weight: 650; padding-inline: .2rem; }
     object-fit: cover;
     opacity: .28;
 }
+
+.default-requirements { margin-top: 1rem; }
+.default-requirements p { margin: .35rem 0 .95rem; font-size: .88rem; }
+.default-requirements ul { margin: .38rem 0 0; padding-left: 1.05rem; font-size: .88rem; }
+.follow-up-fields { margin-top: .7rem; }
+.urgency-label { font-weight: 720; }
+.urgency-label.urgent { color: var(--red); }
+
+@media (max-width: 465px) {
+    .default-requirements .form-grid { grid-template-columns: 1fr; }
+}

@@ -57,13 +57,15 @@ php artisan migrate
 php artisan serve --host=127.0.0.1 --port=3000
 ```
 
-Untuk memuat contoh, isi `AGI_DEMO_PASSWORD` dan jalankan `php artisan db:seed`. PHP CLI dalam Docker mendukung unggahan hingga 25 MB. Untuk PHP lokal, seimbangkan `upload_max_filesize` dan `post_max_size` dengan batas unggahan di menu **Pengaturan**.
+Untuk memuat contoh, isi `AGI_DEMO_PASSWORD` dan jalankan `php artisan db:seed`. PHP CLI dalam Docker mendukung 25 MB per berkas dan 80 MB per permintaan. Jika memakai PHP lokal dengan batas unggahan aplikasi hingga 25 MB, gunakan `upload_max_filesize=25M` dan `post_max_size=80M` agar tiga foto dapat dikirim sekaligus.
 
 Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan document root ke `public/`, gunakan HTTPS, aktifkan `SESSION_SECURE_COOKIE=true`, dan simpan dokumen di luar document root. Gunakan akun sungguhan dan konfigurasi terpisah dari demo.
 
 ## Alur kerja
 
-- Manager Program membuat program dan kegiatan serta menyusun persyaratan dokumen Program dan Keuangan. Manager MEL dan Manager Program mengatur akses tim dari halaman program.
+- Manager Program membuat program dan kegiatan. Setiap kegiatan baru otomatis mendapat ToR, Berita Acara, dan PJUM pada tahap **Sebelum Kegiatan**, serta Absensi, Dokumentasi, dan Rencana Tindak Lanjut pada tahap **Sesudah Kegiatan**. Tim Keuangan memeriksa PJUM. Manager Program memeriksa dokumen bawaan lainnya dan dapat menambahkan persyaratan khusus. Daftar dan riwayat kegiatan yang sudah ada tetap berlaku.
+- Dokumentasi menerima 1–3 foto JPG per pengajuan. Untuk revisi, unggah kembali seluruh foto untuk versi baru. Rencana Tindak Lanjut mengharuskan tingkat urgensi (Rendah, Sedang, Tinggi, atau Mendesak) dan menerima catatan opsional. Urgensi dan foto disimpan per versi.
+- Manager MEL dan Manager Program mengatur akses tim dari halaman program.
 - Tim mengajukan dokumen langsung. Pemeriksa ditentukan dari jenis dokumen. Revisi menyimpan catatan dan pengajuan ulang membuat versi baru.
 - Masing-masing tahap memerlukan persetujuan Manager Program lalu Manager MEL. Tahap tanpa daftar dokumen tertahan sampai Manager Program menetapkan daftar atau menandai tahap tanpa dokumen. Tahap yang dikembalikan dengan dokumen mengharuskan pemeriksaan ulang atas dokumen yang dipilih. Tahap tanpa dokumen menggunakan catatan perbaikan dari tim.
 - Setelah tahap Sebelum Kegiatan disetujui, tim atau Manager Program dapat memulai kegiatan, lalu menandai akhir pelaksanaan untuk membuka tahap Sesudah Kegiatan. Kegiatan berstatus **Selesai** setelah persetujuan tahap Sesudah Kegiatan.
@@ -80,6 +82,8 @@ docker compose --profile test up -d --wait mysql-test
 docker compose run --rm --no-deps app php artisan test
 npm run build
 ```
+
+Untuk memperbarui instalasi yang sudah berjalan, terapkan migrasi dengan `php artisan migrate` dan bangun ulang aset dengan `npm run build`. Pengguna Docker perlu membangun ulang image PHP dengan `docker compose up -d --build app` untuk menaikkan batas total unggahan dokumentasi.
 
 Jika menjalankan pengujian tanpa Docker, arahkan `.env.testing` ke MySQL pengujian dan buat database khusus bernama `agi_test` dengan pengguna terpisah. Test suite memeriksa nama database dan driver sebelum migrasi.
 

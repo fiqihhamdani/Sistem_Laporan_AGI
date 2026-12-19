@@ -53,7 +53,19 @@
                     <details id="dokumen-{{ $document->id }}" class="document" {{ $document->state === 'revision' ? 'open' : '' }}>
                         <summary>
                             <span class="file-icon"><x-icon name="file" :size="19" /></span>
-                            <span class="doc-name"><strong>{{ $document->name }}</strong><small>{{ $document->kind === 'finance' ? 'Keuangan' : 'Program' }} @if($version) · Versi {{ $version->number }} @endif</small></span>
+                            <span class="doc-name">
+                                <strong>{{ $document->name }}</strong>
+                                <small>
+                                    {{ $document->kind === 'finance' ? 'Keuangan' : 'Program' }}
+                                    @if($version) · Versi {{ $version->number }} @endif
+                                    @if($document->submission_type === \App\Models\Document::PHOTOS)
+                                        · {{ $version ? (1 + $version->attachments->count()).' foto' : 'Maks. '.\App\Models\Document::MAX_PHOTOS.' foto JPG' }}
+                                    @endif
+                                    @if($version?->urgency)
+                                        · <span @class(['urgency-label', 'urgent' => in_array($version->urgency, [\App\Enums\Urgency::High, \App\Enums\Urgency::Critical], true)])>Urgensi {{ $version->urgency->label() }}</span>
+                                    @endif
+                                </small>
+                            </span>
                             <x-status :state="$document->state" :label="\App\Models\Document::STATUSES[$document->state]" />
                             <x-icon name="down" :size="17" />
                         </summary>
@@ -70,7 +82,30 @@
                             @if($canUpload)
                                 <form class="inline-form" method="post" enctype="multipart/form-data" action="{{ route('document.submit', $document) }}">
                                     @csrf
-                                    <label>Pilih dokumen <small class="muted">PDF, DOCX, XLSX, JPG, PNG · Maks. {{ $uploadLimit }} MB</small><input type="file" name="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" required></label>
+                                    @if($document->submission_type === \App\Models\Document::PHOTOS)
+                                        <label>
+                                            Pilih 1–{{ \App\Models\Document::MAX_PHOTOS }} foto JPG
+                                            <small class="muted">Maks. {{ $uploadLimit }} MB per foto. Saat revisi, pilih ulang seluruh foto untuk versi baru.</small>
+                                            <input type="file" name="photos[]" accept=".jpg,.jpeg,image/jpeg" multiple required>
+                                        </label>
+                                    @else
+                                        <label>Pilih dokumen <small class="muted">PDF, DOCX, XLSX, JPG, PNG · Maks. {{ $uploadLimit }} MB</small><input type="file" name="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" required></label>
+                                    @endif
+                                    @if($document->submission_type === \App\Models\Document::FOLLOW_UP)
+                                        <div class="form-stack follow-up-fields">
+                                            <label>Tingkat urgensi
+                                                <select name="urgency" required>
+                                                    <option value="">Pilih tingkat urgensi</option>
+                                                    @foreach(\App\Enums\Urgency::cases() as $urgency)
+                                                        <option value="{{ $urgency->value }}" @selected($version?->urgency === $urgency)>{{ $urgency->label() }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </label>
+                                            <label>Catatan urgensi (opsional)
+                                                <textarea name="urgency_note" rows="2" maxlength="1000" placeholder="Jelaskan dampak atau waktu penanganan">{{ $version?->urgency_note }}</textarea>
+                                            </label>
+                                        </div>
+                                    @endif
                                     <button class="button primary">{{ $document->state === 'revision' ? 'Ajukan ulang dokumen' : 'Ajukan dokumen' }}</button>
                                 </form>
                             @endif
@@ -91,7 +126,14 @@
                                     @foreach($document->versions as $entry)
                                         <li>
                                             <a class="text-link" href="{{ route('document.download', $entry) }}"><x-icon name="download" :size="16" /> Versi {{ $entry->number }} · {{ $entry->filename }}</a>
+                                            @foreach($entry->attachments as $attachment)
+                                                <a class="text-link" href="{{ route('document.download-attachment', $attachment) }}"><x-icon name="download" :size="16" /> {{ $attachment->filename }}</a>
+                                            @endforeach
                                             <small>{{ $entry->submitter_name }} · {{ $entry->created_at->translatedFormat('d M Y, H:i') }} WIB</small>
+                                            @if($entry->urgency)
+                                                <strong>Tingkat urgensi · {{ $entry->urgency->label() }}</strong>
+                                                @if($entry->urgency_note)<p>{{ $entry->urgency_note }}</p>@endif
+                                            @endif
                                             @if($entry->review)
                                                 <span>{{ $entry->review->actor_name }} · {{ $entry->review->actor_role->label() }} · {{ $entry->review->decision === 'approve' ? 'Menyetujui' : 'Meminta revisi' }}</span>
                                                 <small>{{ $entry->review->created_at->translatedFormat('d M Y, H:i') }} WIB</small>

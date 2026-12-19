@@ -7,11 +7,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class Document extends Model
 {
-    protected $fillable = ['name', 'kind', 'state', 'deadline', 'revision_note'];
+    protected $fillable = ['name', 'kind', 'state', 'deadline', 'revision_note', 'submission_type'];
 
     protected $attributes = ['state' => 'missing'];
 
     protected $casts = ['deadline' => 'date'];
+
+    public const PHOTOS = 'photos';
+
+    public const FOLLOW_UP = 'follow_up';
+
+    public const MAX_PHOTOS = 3;
 
     public const STATUSES = [
         'missing' => 'Belum Diunggah',

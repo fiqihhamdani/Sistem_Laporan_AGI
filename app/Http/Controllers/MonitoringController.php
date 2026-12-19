@@ -97,7 +97,7 @@ class MonitoringController extends Controller
     public function activity(Request $request, Activity $activity)
     {
         Gate::authorize('view', $activity->program);
-        $activity->load('program.users', 'stages.decisions', 'stages.documents.versions.review');
+        $activity->load('program.users', 'stages.decisions', 'stages.documents.versions.review', 'stages.documents.versions.attachments');
         $status = $activity->status();
         $phase = $request->query('tahap', $activity->ended_at ? 'after' : 'before') === 'after' ? 'after' : 'before';
         $stage = $activity->stage($phase);

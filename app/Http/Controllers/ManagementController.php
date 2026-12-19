@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\Program;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Services\ActivityRequirements;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -66,7 +67,7 @@ class ManagementController extends Controller
         return view('edit-activity', ['program' => $program, 'activity' => $activity ?? new Activity]);
     }
 
-    public function saveActivity(Request $request, Program $program, ?Activity $activity = null)
+    public function saveActivity(Request $request, ActivityRequirements $requirements, Program $program, ?Activity $activity = null)
     {
         Gate::authorize('manage', Program::class);
         abort_if($activity && $activity->program_id !== $program->id, 404);
@@ -76,14 +77,14 @@ class ManagementController extends Controller
             'scheduled_on' => ['nullable', 'date_format:Y-m-d'],
             'deadline' => ['nullable', 'date_format:Y-m-d'],
         ]);
-        $activity = DB::transaction(function () use ($program, $activity, $fields) {
+        $activity = DB::transaction(function () use ($program, $activity, $fields, $requirements) {
             if ($activity) {
                 $activity->update($fields);
 
                 return $activity;
             }
             $activity = $program->activities()->create($fields);
-            $activity->stages()->createMany([['phase' => 'before'], ['phase' => 'after']]);
+            $requirements->initialize($activity);
 
             return $activity;
         });

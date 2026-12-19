@@ -3,14 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Enums\Urgency;
 use App\Models\Activity;
 use App\Models\Document;
 use App\Models\DocumentVersion;
+use App\Models\DocumentVersionAttachment;
 use App\Models\Program;
 use App\Models\Stage;
 use App\Models\SystemSetting;
 use App\Services\Workflow;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -67,33 +70,53 @@ class WorkflowController extends Controller
     public function submit(Request $request, Document $document)
     {
         Gate::authorize('submit', $document);
-        $request->validate([
-            'file' => ['required', 'file', 'mimes:pdf,docx,xlsx,jpg,jpeg,png', 'max:'.(SystemSetting::uploadLimit() * 1024)],
-        ]);
-        $path = null;
+        $limit = SystemSetting::uploadLimit() * 1024;
+        $rules = match ($document->submission_type) {
+            Document::PHOTOS => [
+                'photos' => ['required', 'array', 'list', 'max:'.Document::MAX_PHOTOS],
+                'photos.*' => ['required', 'file', 'mimetypes:image/jpeg', 'max:'.$limit],
+            ],
+            default => [
+                'file' => ['required', 'file', 'mimes:pdf,docx,xlsx,jpg,jpeg,png', 'max:'.$limit],
+            ],
+        };
+        if ($document->submission_type === Document::FOLLOW_UP) {
+            $rules['urgency'] = ['required', Rule::enum(Urgency::class)];
+            $rules['urgency_note'] = ['nullable', 'string', 'max:1000'];
+        }
+
+        $fields = $request->validate($rules);
+        $files = $fields['photos'] ?? [$fields['file']];
+        $storedPaths = [];
         try {
-            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document, &$path) {
+            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document, $fields, $files, &$storedPaths) {
                 $stage = $activity->stages()->findOrFail($document->stage_id);
                 $stage->setRelation('activity', $activity);
                 $doc = $stage->documents()->findOrFail($document->id);
                 $doc->setRelation('stage', $stage);
                 Workflow::require(Workflow::canSubmit($doc), 'Dokumen belum dapat diajukan pada tahap atau status ini.');
 
-                $file = $request->file('file');
-                $path = $file->store('document-versions', 'local');
-                abort_unless(is_string($path), 500, 'Berkas gagal disimpan.');
-                $doc->versions()->create([
+                $storedFiles = [];
+                foreach ($files as $file) {
+                    $stored = $this->storeFile($file);
+                    $storedPaths[] = $stored['path'];
+                    $storedFiles[] = $stored;
+                }
+
+                $firstFile = array_shift($storedFiles);
+                $version = $doc->versions()->create($firstFile + [
                     'number' => 1 + (int) $doc->versions()->reorder()->max('number'),
-                    'path' => $path,
-                    'filename' => mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255),
                     'submitted_by' => $request->user()->id,
                     'submitter_name' => $request->user()->name,
+                    'urgency' => $fields['urgency'] ?? null,
+                    'urgency_note' => $fields['urgency_note'] ?? null,
                 ]);
+                $version->attachments()->createMany($storedFiles);
                 $doc->update(['state' => 'pending', 'revision_note' => null]);
             });
         } catch (Throwable $exception) {
-            if ($path) {
-                Storage::disk('local')->delete($path);
+            if ($storedPaths !== []) {
+                Storage::disk('local')->delete($storedPaths);
             }
             throw $exception;
         }
@@ -101,12 +124,36 @@ class WorkflowController extends Controller
         return back()->with('notice', 'Dokumen diajukan ke '.$document->reviewer()->label().'.');
     }
 
+    private function storeFile(UploadedFile $file): array
+    {
+        $path = $file->store('document-versions', 'local');
+        abort_unless(is_string($path), 500, 'Berkas gagal disimpan.');
+
+        return [
+            'path' => $path,
+            'filename' => mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255),
+        ];
+    }
+
     public function download(DocumentVersion $version)
     {
         Gate::authorize('view', $version->document);
-        abort_unless(Storage::disk('local')->exists($version->path), 404);
 
-        return Storage::disk('local')->download($version->path, $version->filename, [
+        return $this->downloadFile($version->path, $version->filename);
+    }
+
+    public function downloadAttachment(DocumentVersionAttachment $attachment)
+    {
+        Gate::authorize('view', $attachment->version->document);
+
+        return $this->downloadFile($attachment->path, $attachment->filename);
+    }
+
+    private function downloadFile(string $path, string $filename)
+    {
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->download($path, $filename, [
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Type' => 'application/octet-stream',

@@ -8,4 +8,7 @@
         <label>Deskripsi<textarea name="description" rows="4" maxlength="5000">{{ old('description', $program->description) }}</textarea></label>
         <button class="button primary">Simpan program</button>
     </form>
+    @unless($program->exists)
+        <x-default-requirements />
+    @endunless
 </x-layout>
