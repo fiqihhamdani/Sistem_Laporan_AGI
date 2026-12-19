@@ -304,6 +304,65 @@ class WorkflowTest extends TestCase
             ->assertSee('Konfirmasi mitra besok.')->assertSee('Konfirmasi mitra pekan ini.');
     }
 
+    public function test_monitoring_charts_distinguish_document_completion_and_stage_approval(): void
+    {
+        $before = $this->activity->stage('before');
+        $before->documents()->createMany([
+            ['name' => 'ToR', 'kind' => 'program', 'state' => 'approved'],
+            ['name' => 'PJUM', 'kind' => 'finance', 'state' => 'revision'],
+        ]);
+        $this->activity->stage('after')->documents()->create(['name' => 'Absensi', 'kind' => 'program']);
+        $readyForProgram = $this->activity($this->program, 'Agenda berikutnya');
+        $readyForProgram->stage('before')->update(['no_documents' => true]);
+
+        $other = Program::create(['code' => '40.10', 'name' => 'Program Pesisir']);
+        $reporting = $this->activity($other, 'Pertemuan pesisir');
+        $reporting->update(['started_at' => now()->subHour(), 'ended_at' => now()]);
+        $reporting->stage('before')->update(['no_documents' => true, 'state' => 'approved']);
+        $reporting->stage('after')->update(['state' => 'mel']);
+        $reporting->stage('after')->documents()->create(['name' => 'Absensi', 'kind' => 'program', 'state' => 'approved']);
+
+        $response = $this->actingAs($this->director)->get(route('dashboard'))->assertOk()
+            ->assertSee('Visualisasi progres')->assertSee('Posisi persetujuan');
+        $charts = $response->viewData('visualization');
+        $this->assertSame(['approved' => 1, 'total' => 2], $charts['documents']['before']);
+        $this->assertSame(['approved' => 1, 'total' => 2], $charts['documents']['after']);
+        $this->assertSame(['documents' => 1, 'program' => 1, 'mel' => 1, 'approved' => 1], $charts['approvals']);
+        $this->assertSame(2, $charts['programs']->first()->statusCounts['held']);
+        $this->assertSame(1, $charts['programs']->last()->statusCounts['reporting']);
+
+        $filtered = $this->get(route('dashboard', ['program' => $other->id]))->assertOk()->viewData('visualization');
+        $this->assertSame([$other->id], array_values($filtered['programs']->modelKeys()));
+        $this->assertSame(['approved' => 1, 'total' => 1], $filtered['documents']['after']);
+        $this->assertSame(['documents' => 0, 'program' => 0, 'mel' => 1, 'approved' => 1], $filtered['approvals']);
+    }
+
+    public function test_monitoring_charts_follow_role_and_program_access(): void
+    {
+        $other = Program::create(['code' => '40.10', 'name' => 'Program di luar penugasan']);
+        $this->activity($other, 'Agenda rahasia');
+        $empty = Program::create(['code' => '50.20', 'name' => 'Program kosong']);
+
+        foreach ([$this->director, $this->manager, $this->mel] as $monitor) {
+            $this->actingAs($monitor)->get(route('dashboard', ['program' => $empty->id]))
+                ->assertOk()->assertSee('Visualisasi progres')->assertSee('Belum ada tahap yang dibuka')
+                ->assertViewHas('visualization', fn (array $visualization) => $visualization['selected']->is($empty));
+        }
+
+        $this->actingAs($this->lead)->get(route('dashboard'))->assertOk()
+            ->assertSee('Visualisasi progres')->assertDontSee($other->name)
+            ->assertViewHas('visualization', fn (array $visualization) => $visualization['programs']->modelKeys() === [$this->program->id]);
+        $this->get(route('dashboard', ['program' => $other->id]))->assertNotFound();
+        $this->get(route('dashboard', ['program' => [$this->program->id]]))->assertNotFound();
+
+        $this->lead->programs()->detach();
+        $this->get(route('dashboard'))->assertOk()->assertSee('Belum ada program yang dapat ditampilkan.');
+
+        foreach ([$this->field, $this->finance] as $operator) {
+            $this->actingAs($operator)->get(route('dashboard'))->assertOk()->assertDontSee('Visualisasi progres');
+        }
+    }
+
     private function createActivityWithDefaults(): Activity
     {
         $this->actingAs($this->manager)

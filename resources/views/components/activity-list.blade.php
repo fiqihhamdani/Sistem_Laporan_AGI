@@ -1,18 +1,24 @@
 @props(['activities', 'showProgram' => false])
-<div class="activity-list">
-    @forelse($activities as $activity)
-        <article class="activity-row">
-            <div class="activity-row-title">
-                @if($showProgram)<small class="code">Program {{ $activity->program->code }}</small>@endif
-                <a href="{{ route('activity', $activity) }}">{{ $activity->name }} <x-icon name="chevron" :size="15" /></a>
-                <x-status :state="$activity->status()" :label="\App\Models\Activity::STATUSES[$activity->status()]" />
-                @if($activity->scheduled_on)<small class="muted">{{ $activity->scheduled_on->translatedFormat('d M Y') }}</small>@endif
-            </div>
-            @foreach(['before', 'after'] as $phase)
-                <x-progress :stage="$activity->stage($phase)" />
-            @endforeach
-        </article>
-    @empty
-        <p class="empty">Tidak ada kegiatan.</p>
-    @endforelse
+<div class="table-wrap">
+    <table class="activity-table">
+        <caption class="sr-only">Kegiatan dan progres dokumen</caption>
+        <thead><tr><th scope="col">Kegiatan</th><th scope="col">Status</th><th scope="col">Jadwal</th><th scope="col">Sebelum kegiatan</th><th scope="col">Sesudah kegiatan</th></tr></thead>
+        <tbody>
+            @forelse($activities as $activity)
+                <tr>
+                    <th class="activity-name" scope="row">
+                        @if($showProgram)<small class="code">Program {{ $activity->program->code }}</small>@endif
+                        <a href="{{ route('activity', $activity) }}">{{ $activity->name }}</a>
+                    </th>
+                    <td data-label="Status" class="activity-status"><x-status :state="$activity->status()" :label="\App\Models\Activity::STATUSES[$activity->status()]" /></td>
+                    <td data-label="Jadwal" class="activity-date">{{ $activity->scheduled_on?->translatedFormat('d M Y') ?? '—' }}</td>
+                    @foreach(['before', 'after'] as $phase)
+                        <td class="activity-progress" data-label="{{ $activity->stage($phase)->label() }}"><x-progress :stage="$activity->stage($phase)" compact /></td>
+                    @endforeach
+                </tr>
+            @empty
+                <tr><td colspan="5" class="empty">Tidak ada kegiatan.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
 </div>

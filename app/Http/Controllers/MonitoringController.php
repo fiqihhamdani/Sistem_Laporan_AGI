@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\Activity;
 use App\Models\Program;
 use App\Models\SystemSetting;
+use App\Services\MonitoringProgress;
 use App\Services\Workflow;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Gate;
 
 class MonitoringController extends Controller
 {
-    public function dashboard(Request $request)
+    public function dashboard(Request $request, MonitoringProgress $progress)
     {
         $user = $request->user();
         $programs = Program::visibleTo($user)->with('activities.stages.documents')->orderBy('code')->get();
@@ -22,8 +23,9 @@ class MonitoringController extends Controller
         foreach ($programs as $program) {
             $programCounts = array_fill_keys(array_keys(Activity::STATUSES), 0);
             foreach ($program->activities as $activity) {
-                $counts[$activity->status()]++;
-                $programCounts[$activity->status()]++;
+                $status = $activity->status();
+                $counts[$status]++;
+                $programCounts[$status]++;
                 foreach ($activity->stages as $stage) {
                     $stage->setRelation('activity', $activity);
                     if (! $stage->isActive() || $stage->state === 'approved') {
@@ -61,7 +63,23 @@ class MonitoringController extends Controller
         );
         $queue->fragment('tindak-lanjut');
 
-        return view('dashboard', compact('programs', 'counts', 'queue'));
+        $visualization = null;
+        if (in_array($user->role, [Role::Director, Role::Program, Role::Mel, Role::Lead], true)) {
+            $programId = filter_var($request->query('program'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $selectedProgram = $programId ? $programs->firstWhere('id', $programId) : null;
+            abort_if($request->filled('program') && $selectedProgram === null, 404);
+
+            $displayPrograms = $selectedProgram === null ? $programs : $programs->where('id', $selectedProgram->id);
+            $visualization = $progress->summarize($displayPrograms) + [
+                'selected' => $selectedProgram,
+                'programs' => $displayPrograms,
+            ];
+            if ($selectedProgram) {
+                $queue->appends(['program' => $selectedProgram->id]);
+            }
+        }
+
+        return view('dashboard', compact('programs', 'counts', 'queue', 'visualization'));
     }
 
     public function programs(Request $request)

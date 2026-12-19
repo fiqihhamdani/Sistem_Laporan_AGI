@@ -6,9 +6,12 @@
         $configurable = $manager && \App\Services\Workflow::isConfigurable($stage);
         $canDecide = \App\Services\Workflow::canDecide($user, $stage);
     @endphp
-    <a class="back-link" href="{{ route('program', $activity->program) }}">← Program {{ $activity->program->code }} · {{ $activity->program->name }}</a>
+    <div class="activity-context">
+        <a class="back-link" href="{{ route('program', $activity->program) }}">← Program {{ $activity->program->code }} <span>· {{ $activity->program->name }}</span></a>
+        <x-status :state="$status" :label="\App\Models\Activity::STATUSES[$status]" />
+    </div>
     <div class="page-heading activity-heading">
-        <div><x-status :state="$status" :label="\App\Models\Activity::STATUSES[$status]" /><h1>{{ $activity->name }}</h1></div>
+        <h1>{{ $activity->name }}</h1>
         <div class="actions">
             @if($manager)<a class="button secondary" href="{{ route('activity.edit', [$activity->program, $activity]) }}">Ubah kegiatan</a>@endif
             @if(($manager || $team) && in_array($status, ['ready', 'running'], true))
@@ -33,9 +36,13 @@
         @endforeach
     </nav>
 
-    <div class="activity-grid">
+    <div class="activity-grid" data-activity-progress>
         <section aria-labelledby="dokumen-heading">
-            <div class="section-heading"><h2 id="dokumen-heading">Dokumen wajib</h2><span class="total-label">{{ $stage->documents->count() }} dokumen</span></div>
+            <div class="section-heading">
+                <h2 id="dokumen-heading">Dokumen wajib</h2>
+                <span class="total-label document-count">{{ $stage->documents->count() }} dokumen</span>
+                <a class="text-link approval-jump" href="#alur">Persetujuan <x-icon name="down" :size="15" /></a>
+            </div>
             @if(!$stage->isActive())
                 <p class="flash neutral">Pengajuan dokumen dibuka setelah tim mengakhiri pelaksanaan kegiatan.</p>
             @endif
@@ -50,7 +57,7 @@
                         $canReview = $document->state === 'pending' && $user->can('review', $document);
                         $version = $document->versions->first();
                     @endphp
-                    <details id="dokumen-{{ $document->id }}" class="document" {{ $document->state === 'revision' ? 'open' : '' }}>
+                    <details id="dokumen-{{ $document->id }}" class="document">
                         <summary>
                             <span class="file-icon"><x-icon name="file" :size="19" /></span>
                             <span class="doc-name">
@@ -65,6 +72,9 @@
                                         · <span @class(['urgency-label', 'urgent' => in_array($version->urgency, [\App\Enums\Urgency::High, \App\Enums\Urgency::Critical], true)])>Urgensi {{ $version->urgency->label() }}</span>
                                     @endif
                                 </small>
+                                @if($document->revision_note)
+                                    <small class="revision-preview">{{ \Illuminate\Support\Str::limit($document->revision_note, 105) }}</small>
+                                @endif
                             </span>
                             <x-status :state="$document->state" :label="\App\Models\Document::STATUSES[$document->state]" />
                             <x-icon name="down" :size="17" />
@@ -173,9 +183,9 @@
             @endif
         </section>
 
-        <aside id="alur" aria-labelledby="alur-heading">
+        <aside id="alur" aria-labelledby="alur-heading" tabindex="-1">
             <div class="section-heading"><h2 id="alur-heading">Persetujuan tahap</h2></div>
-            <div class="panel stage-panel">
+            <div class="stage-panel">
                 <x-progress :stage="$stage" />
                 <ol class="steps">
                     @php $programApproved = in_array($stage->state, ['mel', 'approved'], true); @endphp

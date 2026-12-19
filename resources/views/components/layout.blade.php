@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="page-type" content="software">
     <meta name="site-kind" content="software">
+    <meta name="description" content="Pelaporan kegiatan dan pemantauan program Akar Global Inisiatif.">
     <title>{{ $title }} · Akar Global Inisiatif</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -13,9 +14,9 @@
     <a class="skip" href="#konten">Lewati ke konten</a>
     <div class="shell">
         <aside class="sidebar" id="navigasi">
-            <x-brand />
-            <p class="nav-label">Ruang kerja</p>
+            <div class="sidebar-brand"><x-brand /></div>
             <nav aria-label="Navigasi utama">
+                <p class="nav-label">Ruang kerja</p>
                 @foreach([
                     ['dashboard', 'dashboard', 'Dasbor', request()->routeIs('dashboard')],
                     ['programs', 'folder', 'Program', request()->routeIs('programs', 'program', 'program.*')],
@@ -26,9 +27,11 @@
                     </a>
                 @endforeach
                 @if(auth()->user()->role === \App\Enums\Role::Mel)
-                    <p class="nav-label administration">Administrasi</p>
-                    <a href="{{ route('users') }}" @class(['nav-link', 'selected' => request()->routeIs('users', 'user.*')])><x-icon name="users" /> Pengguna</a>
-                    <a href="{{ route('settings') }}" @class(['nav-link', 'selected' => request()->routeIs('settings*')])><x-icon name="settings" /> Pengaturan</a>
+                    <div class="nav-group">
+                        <p class="nav-label">Administrasi</p>
+                        <a href="{{ route('users') }}" @class(['nav-link', 'selected' => request()->routeIs('users', 'user.*')]) @if(request()->routeIs('users', 'user.*')) aria-current="page" @endif><x-icon name="users" /> Pengguna</a>
+                        <a href="{{ route('settings') }}" @class(['nav-link', 'selected' => request()->routeIs('settings*')]) @if(request()->routeIs('settings*')) aria-current="page" @endif><x-icon name="settings" /> Pengaturan</a>
+                    </div>
                 @endif
             </nav>
             <div class="sidebar-foot">
@@ -50,11 +53,12 @@
                 </div>
                 <span class="today"><x-icon name="calendar" :size="17" /> {{ now()->translatedFormat('d F Y') }}</span>
             </header>
-            <main id="konten" class="content">
+            <button class="nav-backdrop" type="button" tabindex="-1" aria-label="Tutup menu" data-close-menu hidden></button>
+            <main id="konten" class="content" tabindex="-1">
                 <x-messages />
                 {{ $slot }}
             </main>
-            <footer class="footer"><span>Akar Global Inisiatif</span><span>Sistem Pelaporan &amp; Monitoring</span></footer>
+            <footer class="footer">Akar Global Inisiatif</footer>
         </div>
     </div>
 </body>

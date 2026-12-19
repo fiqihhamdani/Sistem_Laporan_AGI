@@ -1,8 +1,18 @@
-<a href="{{ route('dashboard') }}" class="brand" aria-label="Akar Global Inisiatif, dasbor">
+@props(['linked' => true])
+@if($linked)
+    <a href="{{ route('dashboard') }}" class="brand">
+@else
+    <div class="brand">
+@endif
     @if(is_file(public_path('brand/akar-logo.svg')))
         <img src="{{ asset('brand/akar-logo.svg') }}" alt="Akar Global Inisiatif">
     @else
-        <span class="wordmark" aria-hidden="true">akar<span>.</span></span>
-        <span class="brand-name" aria-hidden="true">Akar Global<br>Inisiatif</span>
+        <span class="wordmark">AGI</span>
+        <span class="brand-name">Akar Global<br>Inisiatif</span>
     @endif
-</a>
+@if($linked)
+        <span class="sr-only">Dasbor</span>
+    </a>
+@else
+    </div>
+@endif

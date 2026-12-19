@@ -70,6 +70,7 @@ Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan
 - Masing-masing tahap memerlukan persetujuan Manager Program lalu Manager MEL. Tahap tanpa daftar dokumen tertahan sampai Manager Program menetapkan daftar atau menandai tahap tanpa dokumen. Tahap yang dikembalikan dengan dokumen mengharuskan pemeriksaan ulang atas dokumen yang dipilih. Tahap tanpa dokumen menggunakan catatan perbaikan dari tim.
 - Setelah tahap Sebelum Kegiatan disetujui, tim atau Manager Program dapat memulai kegiatan, lalu menandai akhir pelaksanaan untuk membuka tahap Sesudah Kegiatan. Kegiatan berstatus **Selesai** setelah persetujuan tahap Sesudah Kegiatan.
 - Dasbor menampilkan pekerjaan yang perlu ditangani, status kegiatan, kelengkapan tiap tahap, penanggung jawab, dan tenggat. Catatan keputusan dokumen dan keputusan tahap tersimpan terpisah.
+- Direktur Utama, Manager Program, Manager MEL, dan Kepala Program Kerja memiliki visualisasi monitoring. Filter program berlaku untuk ketiga diagram dan mengikuti akses masing-masing akun. Diagram status menghitung kegiatan. Diagram persetujuan menghitung tahap yang sudah dibuka. Diagram dokumen membandingkan jumlah yang disetujui dengan seluruh dokumen wajib sebelum dan sesudah kegiatan, termasuk dokumen pada tahap yang belum dibuka.
 
 ## Pengujian
 
