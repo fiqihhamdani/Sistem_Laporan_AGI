@@ -20,6 +20,8 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/program/baru', [ManagementController::class, 'programForm'])->name('program.new');
     Route::post('/program', [ManagementController::class, 'saveProgram'])->name('program.create');
     Route::get('/program/{program}', [MonitoringController::class, 'program'])->name('program');
+    Route::get('/program/{program}/hapus', [ManagementController::class, 'confirmProgramDeletion'])->name('program.delete');
+    Route::delete('/program/{program}', [ManagementController::class, 'deleteProgram'])->name('program.destroy');
     Route::get('/program/{program}/ubah', [ManagementController::class, 'programForm'])->name('program.edit');
     Route::post('/program/{program}/ubah', [ManagementController::class, 'saveProgram'])->name('program.save');
     Route::get('/program/{program}/tim', [ManagementController::class, 'assignForm'])->name('program.team');
@@ -27,6 +29,8 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
 
     Route::get('/kegiatan', [MonitoringController::class, 'activities'])->name('activities');
     Route::get('/kegiatan/{activity}', [MonitoringController::class, 'activity'])->name('activity');
+    Route::get('/kegiatan/{activity}/hapus', [ManagementController::class, 'confirmActivityDeletion'])->name('activity.delete');
+    Route::delete('/kegiatan/{activity}', [ManagementController::class, 'deleteActivity'])->name('activity.destroy');
     Route::get('/program/{program}/kegiatan/baru', [ManagementController::class, 'activityForm'])->name('activity.new');
     Route::post('/program/{program}/kegiatan', [ManagementController::class, 'saveActivity'])->name('activity.create');
     Route::get('/program/{program}/kegiatan/{activity}/ubah', [ManagementController::class, 'activityForm'])->name('activity.edit');

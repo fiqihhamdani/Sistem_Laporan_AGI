@@ -8,6 +8,7 @@ use App\Models\Program;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\ActivityRequirements;
+use App\Services\ProgramDeletion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -31,10 +32,41 @@ class ManagementController extends Controller
             'name' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:5000'],
         ]);
-        $program ??= new Program;
-        $program->fill($fields)->save();
+        $program = DB::transaction(function () use ($program, $fields) {
+            $current = $program ? Program::lockForUpdate()->findOrFail($program->id) : new Program;
+            $current->fill($fields)->save();
+
+            return $current;
+        });
 
         return to_route('program', $program)->with('notice', 'Program disimpan.');
+    }
+
+    public function confirmProgramDeletion(Program $program)
+    {
+        Gate::authorize('manage', Program::class);
+        Gate::authorize('view', $program);
+
+        return view('confirm-deletion', [
+            'title' => 'Hapus program',
+            'name' => $program->name,
+            'context' => 'Program '.$program->code,
+            'consequence' => 'Program ini beserta '.$program->activities()->count().' kegiatan, dokumen, lampiran, riwayat persetujuan, dan penugasan tim di dalamnya akan dihapus permanen. Akun anggota tim tetap tersedia.',
+            'returnUrl' => route('program', $program),
+            'action' => route('program.destroy', $program),
+        ]);
+    }
+
+    public function deleteProgram(Request $request, Program $program, ProgramDeletion $deletion)
+    {
+        Gate::authorize('manage', Program::class);
+        Gate::authorize('view', $program);
+        $request->validate(['confirm_deletion' => ['accepted']], ['confirm_deletion.accepted' => 'Centang konfirmasi untuk melanjutkan.']);
+
+        $cleaned = $deletion->deleteProgram($program);
+
+        return to_route('programs')->with('notice', 'Program dihapus.')
+            ->with('warning', $cleaned ? null : 'Pembersihan sebagian berkas privat belum selesai.');
     }
 
     public function assignForm(Program $program)
@@ -78,18 +110,48 @@ class ManagementController extends Controller
             'deadline' => ['nullable', 'date_format:Y-m-d'],
         ]);
         $activity = DB::transaction(function () use ($program, $activity, $fields, $requirements) {
+            $locked = Program::lockForUpdate()->findOrFail($program->id);
             if ($activity) {
-                $activity->update($fields);
+                $current = $locked->activities()->lockForUpdate()->findOrFail($activity->id);
+                $current->update($fields);
 
-                return $activity;
+                return $current;
             }
-            $activity = $program->activities()->create($fields);
+            $activity = $locked->activities()->create($fields);
             $requirements->initialize($activity);
 
             return $activity;
         });
 
         return to_route('activity', $activity)->with('notice', 'Kegiatan disimpan.');
+    }
+
+    public function confirmActivityDeletion(Activity $activity)
+    {
+        Gate::authorize('manage', Program::class);
+        Gate::authorize('view', $activity->program);
+
+        return view('confirm-deletion', [
+            'title' => 'Hapus kegiatan',
+            'name' => $activity->name,
+            'context' => 'Program '.$activity->program->code.' · '.$activity->program->name,
+            'consequence' => 'Kegiatan ini beserta dokumen, lampiran, dan riwayat persetujuannya akan dihapus permanen. Program dan kegiatan lainnya tetap tersedia.',
+            'returnUrl' => route('activity', $activity),
+            'action' => route('activity.destroy', $activity),
+        ]);
+    }
+
+    public function deleteActivity(Request $request, Activity $activity, ProgramDeletion $deletion)
+    {
+        Gate::authorize('manage', Program::class);
+        Gate::authorize('view', $activity->program);
+        $request->validate(['confirm_deletion' => ['accepted']], ['confirm_deletion.accepted' => 'Centang konfirmasi untuk melanjutkan.']);
+
+        $cleaned = $deletion->deleteActivity($activity);
+
+        return to_route('program', $activity->program)
+            ->with('notice', 'Kegiatan dihapus.')
+            ->with('warning', $cleaned ? null : 'Pembersihan sebagian berkas privat belum selesai.');
     }
 
     public function users(Request $request)

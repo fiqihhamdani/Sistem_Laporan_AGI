@@ -5,12 +5,18 @@ import { CanvasRenderer } from 'echarts/renderers';
 
 use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
-export function attachMonitor(root) {
+export async function attachMonitor(root) {
     const config = root.querySelector('script');
     const surface = root.querySelector('[data-chart-surface]');
     const { labels, stacked, series } = JSON.parse(config.textContent);
     if (!surface || !labels.length) return;
 
+    await document.fonts.ready;
+    if (!root.isConnected) return;
+
+    const { fontFamily, fontSize } = getComputedStyle(surface);
+    const textStyle = { fontFamily, fontSize: Number.parseFloat(fontSize) };
+    const categoryWidth = stacked ? 53 : 82;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     surface.style.height = Math.max(112, labels.length * 35 + 28) + 'px';
     root.hidden = false;
@@ -19,18 +25,19 @@ export function attachMonitor(root) {
         chart.setOption({
             animation: !motion.matches,
             animationDuration: 205,
-            grid: { left: stacked ? 59 : 78, right: 17, top: 5, bottom: 27 },
+            textStyle,
+            grid: { left: categoryWidth + 10, right: 20, top: 5, bottom: 29 },
             tooltip: { trigger: 'item', renderMode: 'richText', confine: true },
             xAxis: {
                 type: 'value',
                 minInterval: 1,
-                axisLabel: { color: '#3c5145', fontSize: 11 },
+                axisLabel: { color: '#3c5145', ...textStyle },
                 splitLine: { lineStyle: { color: '#d1d9c7' } },
             },
             yAxis: {
                 type: 'category', data: labels, inverse: true,
                 axisTick: { show: false }, axisLine: { show: false },
-                axisLabel: { color: '#18382c', fontSize: 11, width: stacked ? 53 : 71, overflow: 'truncate' },
+                axisLabel: { color: '#18382c', ...textStyle, width: categoryWidth, overflow: 'truncate' },
             },
             series: series.map((item) => ({
                 name: item.label, type: 'bar', stack: stacked ? 'status' : undefined, barMaxWidth: 21,

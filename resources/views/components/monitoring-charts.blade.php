@@ -1,4 +1,4 @@
-@props(['visualization', 'programs'])
+@props(['visualization', 'programs', 'showProgramFilter' => true])
 @php
     $displayPrograms = $visualization['programs'];
     $statusLabels = \App\Models\Activity::STATUSES;
@@ -26,17 +26,9 @@
             <h2 id="monitoring-title">Visualisasi progres</h2>
             <p>{{ $visualization['selected'] ? 'Program '.$visualization['selected']->code : 'Semua program yang dapat Anda akses' }}</p>
         </div>
-        @if($programs->count() > 1)
-            <form class="monitoring-filter" method="get" action="{{ route('dashboard') }}#visualisasi">
-                <label for="monitoring-program" class="sr-only">Program untuk visualisasi progres</label>
-                <select name="program" id="monitoring-program">
-                    <option value="">Semua program</option>
-                    @foreach($programs as $program)
-                        <option value="{{ $program->id }}" @selected($visualization['selected']?->is($program))>Program {{ $program->code }} · {{ $program->name }}</option>
-                    @endforeach
-                </select>
-                <button class="button secondary" type="submit">Terapkan</button>
-            </form>
+        @if($showProgramFilter && $programs->count() > 1)
+            <x-living.program-filter :$programs :selected-program="$visualization['selected']" fragment="visualisasi"
+                input-id="monitoring-program" label="Program untuk visualisasi progres" />
         @endif
     </header>
 

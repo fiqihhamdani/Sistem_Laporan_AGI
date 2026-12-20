@@ -1,9 +1,14 @@
-@props(['queue', 'queueTitle', 'queueOptions' => [], 'queueCounts' => [], 'queueFilter' => 'all', 'scope' => []])
-<section class="work-queue" id="tindak-lanjut">
+@props(['queue', 'queueTitle', 'queueOptions' => [], 'queueCounts' => [], 'queueFilter' => 'all', 'scope' => [], 'programs' => [], 'selectedProgram' => null])
+@php $isMel = auth()->user()->role === \App\Enums\Role::Mel; @endphp
+<section @class(['work-queue', 'mel-queue' => $isMel]) id="tindak-lanjut">
     <div class="section-heading">
         <h2>{{ $queueTitle }}</h2>
         <span class="total-label">{{ $queue->total() }} tindak lanjut</span>
     </div>
+    @if($isMel && count($programs) > 1)
+        <x-living.program-filter :$programs :$selectedProgram fragment="tindak-lanjut" input-id="review-program"
+            label="Program untuk antrean pemeriksaan" :filters="$queueFilter === 'all' ? [] : ['antrean' => $queueFilter]" />
+    @endif
     @if($queueOptions !== [])
         <nav class="review-filters" aria-label="Filter antrean">
             @foreach($queueOptions as $filter => $label)
@@ -27,6 +32,9 @@
                             $document?->state === 'missing' => 'Unggah',
                             default => 'Tinjau',
                         };
+                        $detailUrl = route('activity', ['activity' => $activity, 'tahap' => $stage->phase])
+                            .($document ? '#dokumen-'.$document->id : '#alur');
+                        $reviewVersion = $isMel && $document?->state === 'pending' ? $document->latestVersion : null;
                     @endphp
                     <tr>
                         <td data-label="Tindak lanjut">
@@ -42,7 +50,13 @@
                         <td data-label="Kegiatan"><strong class="row-activity">{{ $activity->name }}</strong><small>Program {{ $program->code }} @if($queueOptions !== [] && $document) · {{ $stage->label() }} @endif</small></td>
                         <td data-label="Penanggung jawab">{{ $owner }}</td>
                         <td data-label="Tenggat">{{ $deadline?->translatedFormat('d M Y') ?? '—' }}</td>
-                        <td class="row-link"><a href="{{ route('activity', ['activity' => $activity, 'tahap' => $stage->phase]) }}{{ $document ? '#dokumen-'.$document->id : '#alur' }}" class="text-link row-action" aria-label="{{ $action }} {{ $title }} pada {{ $activity->name }}">{{ $action }} <x-icon name="arrow" :size="15" /></a></td>
+                        <td class="row-link">
+                            <a href="{{ $detailUrl }}" class="text-link row-action" aria-label="{{ $action }} {{ $title }} pada {{ $activity->name }}"
+                                @if($reviewVersion) data-review-link @endif>{{ $action }} <x-icon name="arrow" :size="15" /></a>
+                            @if($reviewVersion)
+                                <x-living.review-sheet :$document :version="$reviewVersion" :$activity :$program :$stage :$deadline :$detailUrl />
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="5" class="empty">{{ $queueFilter !== 'all' ? 'Tidak ada pekerjaan untuk filter ini.' : 'Tidak ada tindak lanjut untuk peran Anda saat ini.' }}</td></tr>

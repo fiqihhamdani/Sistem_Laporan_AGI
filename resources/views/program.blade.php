@@ -6,6 +6,7 @@
             @can('assign', \App\Models\Program::class)<a class="button secondary" href="{{ route('program.team', $program) }}">Atur tim</a>@endcan
             @can('manage', \App\Models\Program::class)
                 <a class="button secondary" href="{{ route('program.edit', $program) }}">Ubah program</a>
+                <a class="button secondary destructive-link" href="{{ route('program.delete', $program) }}">Hapus program</a>
                 <a class="button primary" href="{{ route('activity.new', $program) }}"><x-icon name="plus" :size="18" /> Kegiatan baru</a>
             @endcan
         </div>

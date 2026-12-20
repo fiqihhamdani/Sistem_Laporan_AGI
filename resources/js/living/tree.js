@@ -42,6 +42,7 @@ export function attachTree(panel) {
     surface.style.height = Math.min(740, Math.max(290, activities.length * 42 + 92)) + 'px';
     surface.hidden = false;
 
+    const { fontFamily, fontSize } = getComputedStyle(surface);
     const chart = init(surface, undefined, { renderer: 'canvas' });
     const root = {
         name: panel.querySelector('summary strong').textContent,
@@ -52,6 +53,7 @@ export function attachTree(panel) {
         animation: !motion.matches,
         animationDuration: 210,
         animationDurationUpdate: 190,
+        textStyle: { fontFamily, fontSize: Number.parseFloat(fontSize) },
         tooltip: {
             trigger: 'item',
             renderMode: 'richText',
@@ -73,7 +75,6 @@ export function attachTree(panel) {
             lineStyle: { color: '#8d9d80', width: 1.35, curveness: .49 },
             label: {
                 color: '#203c31', position: 'left', distance: 8, width: 94, overflow: 'truncate',
-                fontFamily: 'DM Sans Variable, sans-serif', fontSize: 12,
             },
             leaves: { label: { position: 'right', width: 112 } },
         }],

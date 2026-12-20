@@ -13,7 +13,10 @@
     <div class="page-heading activity-heading" id="tindakan-kegiatan">
         <h1>{{ $activity->name }}</h1>
         <div class="actions">
-            @if($manager)<a class="button secondary" href="{{ route('activity.edit', [$activity->program, $activity]) }}">Ubah kegiatan</a>@endif
+            @can('manage', \App\Models\Program::class)
+                <a class="button secondary" href="{{ route('activity.edit', [$activity->program, $activity]) }}">Ubah kegiatan</a>
+                <a class="button secondary destructive-link" href="{{ route('activity.delete', $activity) }}">Hapus kegiatan</a>
+            @endcan
             @if(($manager || $team) && in_array($status, ['ready', 'running'], true))
                 <form method="post" action="{{ route('activity.lifecycle', [$activity, $status === 'ready' ? 'start' : 'end']) }}">@csrf
                     <button class="button primary">{{ $status === 'ready' ? 'Mulai kegiatan' : 'Akhiri pelaksanaan' }} <x-icon name="arrow" :size="16" /></button>

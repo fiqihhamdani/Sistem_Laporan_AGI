@@ -9,6 +9,7 @@
             \App\Enums\Role::Field => 'Agenda lapangan',
         };
         $chartFirst = in_array($role, [\App\Enums\Role::Director, \App\Enums\Role::Program], true);
+        $isMel = $role === \App\Enums\Role::Mel;
         $queueTitle = match ($role) {
             \App\Enums\Role::Program => 'Antrean persetujuan',
             \App\Enums\Role::Mel => 'Antrean pemeriksaan',
@@ -19,14 +20,16 @@
         $scope = $selectedProgram ? ['program' => $selectedProgram->id] : [];
     @endphp
     <div class="living-dashboard" data-role="{{ $role->value }}">
-        <header @class(['living-hero', 'dashboard-bar' => $chartFirst])>
-            <svg class="topography" viewBox="0 0 480 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-                <g fill="none" stroke="currentColor">
-                    @for($line = 0; $line < 9; $line++)
-                        <path transform="translate({{ $line * 10 }} {{ $line * 6 }})" d="M130 183C117 106 223 138 237 77S278 26 331 46 366 68 417 32 487 37 485-20" />
-                    @endfor
-                </g>
-            </svg>
+        <header @class(['living-hero', 'workspace-heading' => $chartFirst || $isMel])>
+            @unless($chartFirst || $isMel)
+                <svg class="topography" viewBox="0 0 480 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                    <g fill="none" stroke="currentColor">
+                        @for($line = 0; $line < 9; $line++)
+                            <path transform="translate({{ $line * 10 }} {{ $line * 6 }})" d="M130 183C117 106 223 138 237 77S278 26 331 46 366 68 417 32 487 37 485-20" />
+                        @endfor
+                    </g>
+                </svg>
+            @endunless
             <div>
                 <p class="eyebrow">{{ $role->label() }}</p>
                 <h1>{{ $heading }}</h1>
@@ -44,7 +47,9 @@
         @if($role === \App\Enums\Role::Finance)
             <x-living.finance :queue="$financeQueue" :counts="$financeCounts" :state="$financeState" :$scope :programs="$programOptions" :$selectedProgram />
         @else
-            @if($role !== \App\Enums\Role::Mel)
+            @if($chartFirst)
+                <x-living.portfolio-summary :$counts :$visualization :$scope />
+            @elseif(!$isMel)
                 <dl class="metrics living-metrics" aria-label="Ringkasan kegiatan">
                     @foreach(\App\Models\Activity::STATUSES as $key => $label)
                         <div class="metric"><dt><i class="signal signal-{{ $key }}" aria-hidden="true"></i>{{ $label }}</dt>
@@ -67,7 +72,7 @@
                 @if($agenda && $role === \App\Enums\Role::Field)
                     <x-living.agenda :$agenda :$scope />
                 @endif
-                <x-living.queue :$queue :$queueTitle :$queueOptions :$queueCounts :$queueFilter :$scope />
+                <x-living.queue :$queue :$queueTitle :$queueOptions :$queueCounts :$queueFilter :$scope :programs="$programOptions" :$selectedProgram />
                 @if($agenda && $role !== \App\Enums\Role::Field)
                     <x-living.agenda :$agenda :$scope />
                 @elseif($role === \App\Enums\Role::Mel)
@@ -77,7 +82,7 @@
         @endif
 
         @if($visualization !== null && !$chartFirst)
-            <x-monitoring-charts :$visualization :programs="$programOptions" />
+            <x-monitoring-charts :$visualization :programs="$programOptions" :show-program-filter="!$isMel" />
         @endif
         @if($tracksUrgency && $role !== \App\Enums\Role::Mel)
             <div class="section"><x-living.urgency :counts="$urgencyCounts" :selected="$urgency" :items="$followUps" :$scope /></div>

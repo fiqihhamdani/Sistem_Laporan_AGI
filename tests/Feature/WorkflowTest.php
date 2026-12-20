@@ -95,7 +95,10 @@ class WorkflowTest extends TestCase
         $this->upload($this->field, $financeDoc)->assertSessionHasNoErrors();
         $this->actingAs($this->mel)->get(route('dashboard', ['antrean' => 'before']))->assertOk()
             ->assertViewHas('queue', fn ($queue) => $queue->total() === 1)
-            ->assertSee('Periksa Dokumen persiapan')->assertDontSee('Periksa PJUM');
+            ->assertSee('Periksa Dokumen persiapan')->assertDontSee('Periksa PJUM')
+            ->assertSee('data-review-sheet', false)
+            ->assertSee(route('document.download', $beforeDoc->versions()->first()))
+            ->assertSee(route('document.review', $beforeDoc));
         $this->review($this->mel, $financeDoc)->assertForbidden();
         $this->review($this->mel, $beforeDoc, 'return', 'Perbaiki dokumen.')->assertForbidden();
         $this->review($this->mel, $beforeDoc)->assertSessionHasNoErrors();
@@ -114,7 +117,7 @@ class WorkflowTest extends TestCase
         $this->upload($this->field, $afterDoc)->assertSessionHasNoErrors();
         $this->actingAs($this->mel)->get(route('dashboard', ['antrean' => 'after']))->assertOk()
             ->assertViewHas('queue', fn ($queue) => $queue->total() === 1)
-            ->assertSee('Periksa Dokumen hasil');
+            ->assertSee('Periksa Dokumen hasil')->assertSee('data-review-sheet', false);
         $this->review($this->mel, $afterDoc)->assertSessionHasNoErrors();
         $this->assertSame(Role::Mel, $afterDoc->versions()->first()->review->actor_role);
         $this->decide($this->mel, $after)->assertSessionHasErrors('workflow');
@@ -435,6 +438,97 @@ class WorkflowTest extends TestCase
         $this->assertSame([$this->activity->id], $pending->pluck('id')->all());
         $this->get(route('activity', $this->activity))->assertOk()->assertSee('Alur kegiatan')
             ->assertSee('data-river-state="locked"', false);
+    }
+
+    public function test_deletion_requires_a_program_manager_and_explicit_confirmation(): void
+    {
+        foreach ([$this->director, $this->mel, $this->finance, $this->lead, $this->field] as $user) {
+            $this->actingAs($user)->get(route('program', $this->program))->assertOk()->assertDontSee('Hapus program');
+            $this->get(route('activity', $this->activity))->assertOk()->assertDontSee('Hapus kegiatan');
+            $this->get(route('program.delete', $this->program))->assertForbidden();
+            $this->get(route('activity.delete', $this->activity))->assertForbidden();
+            $this->delete(route('program.destroy', $this->program), ['confirm_deletion' => 1])->assertForbidden();
+            $this->delete(route('activity.destroy', $this->activity), ['confirm_deletion' => 1])->assertForbidden();
+        }
+
+        $this->actingAs($this->manager)->get(route('program.delete', $this->program))->assertOk()
+            ->assertSee('1 kegiatan')->assertSee('Hapus program');
+        $this->get(route('activity.delete', $this->activity))->assertOk()
+            ->assertSee($this->activity->name)->assertSee('Hapus kegiatan');
+        $this->delete(route('program.destroy', $this->program))->assertSessionHasErrors('confirm_deletion');
+        $this->delete(route('activity.destroy', $this->activity))->assertSessionHasErrors('confirm_deletion');
+        $this->assertModelExists($this->program);
+        $this->assertModelExists($this->activity);
+    }
+
+    public function test_deleting_an_activity_removes_its_documents_history_and_private_files(): void
+    {
+        $survivor = $this->activity($this->program, 'Kegiatan lain');
+        $stage = $this->activity->stage('before');
+        $document = $stage->documents()->create(['name' => 'Foto', 'kind' => 'program', 'submission_type' => Document::PHOTOS]);
+
+        $submit = fn () => $this->actingAs($this->field)->post(route('document.submit', $document), [
+            'photos' => [$this->photo('utama.jpg'), $this->photo('tambahan.jpg')],
+        ])->assertSessionHasNoErrors();
+        $submit();
+        $this->review($this->manager, $document, 'return', 'Perbarui foto.')->assertSessionHasNoErrors();
+        $submit();
+        $this->review($this->manager, $document)->assertSessionHasNoErrors();
+        $this->decide($this->manager, $stage)->assertSessionHasNoErrors();
+        $versions = $document->versions()->with('attachments')->get();
+        $paths = $versions->pluck('path')->merge($versions->flatMap->attachments->pluck('path'))->all();
+        Storage::disk('local')->assertExists($paths);
+
+        $this->actingAs($this->manager)
+            ->delete(route('activity.destroy', $this->activity), ['confirm_deletion' => 1])
+            ->assertRedirect(route('program', $this->program))->assertSessionHas('notice', 'Kegiatan dihapus.');
+
+        $this->assertModelMissing($this->activity);
+        $this->assertModelMissing($stage);
+        $this->assertModelMissing($document);
+        $this->assertDatabaseCount('document_versions', 0);
+        $this->assertDatabaseCount('document_version_attachments', 0);
+        $this->assertDatabaseCount('document_reviews', 0);
+        $this->assertDatabaseCount('stage_decisions', 0);
+        $this->assertModelExists($this->program);
+        $this->assertModelExists($survivor);
+        Storage::disk('local')->assertMissing($paths);
+        $this->get(route('document.download', $versions->first()))->assertNotFound();
+        $this->delete(route('activity.destroy', $this->activity), ['confirm_deletion' => 1])->assertNotFound();
+    }
+
+    public function test_deleting_a_program_keeps_other_programs_users_and_shared_private_files(): void
+    {
+        $otherProgram = Program::create(['code' => '40.10', 'name' => 'Sumber Daya Alam']);
+        $otherActivity = $this->activity($otherProgram, 'Kegiatan di program lain');
+        $another = $this->activity($this->program, 'Kegiatan kedua');
+        $otherProgram->users()->attach($this->field);
+
+        $shared = [
+            'number' => 1, 'path' => 'demo/bersama.pdf', 'filename' => 'bersama.pdf',
+            'submitted_by' => $this->field->id, 'submitter_name' => $this->field->name,
+        ];
+        Storage::disk('local')->put($shared['path'], 'dokumen bersama');
+        $first = $this->activity->stage('before')->documents()->create(['name' => 'Dokumen bersama', 'kind' => 'program']);
+        $first->versions()->create($shared);
+        $kept = $otherActivity->stage('before')->documents()->create(['name' => 'Dokumen lain', 'kind' => 'program']);
+        $keptVersion = $kept->versions()->create($shared);
+
+        $this->actingAs($this->manager)->delete(route('program.destroy', $this->program), ['confirm_deletion' => 1])
+            ->assertRedirect(route('programs'))->assertSessionHas('notice', 'Program dihapus.');
+        $this->assertModelMissing($this->program);
+        $this->assertModelMissing($this->activity);
+        $this->assertModelMissing($another);
+        $this->assertDatabaseMissing('program_user', ['program_id' => $this->program->id]);
+        $this->assertModelExists($otherProgram);
+        $this->assertModelExists($otherActivity);
+        $this->assertModelExists($this->field);
+        $this->assertDatabaseHas('program_user', ['program_id' => $otherProgram->id, 'user_id' => $this->field->id]);
+        Storage::disk('local')->assertExists($shared['path']);
+        $this->get(route('document.download', $keptVersion))->assertOk()->assertDownload('bersama.pdf');
+
+        $this->delete(route('program.destroy', $otherProgram), ['confirm_deletion' => 1])->assertRedirect(route('programs'));
+        Storage::disk('local')->assertMissing($shared['path']);
     }
 
     private function createActivityWithDefaults(): Activity

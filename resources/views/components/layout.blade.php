@@ -23,15 +23,15 @@
                     ['programs', 'folder', 'Program', request()->routeIs('programs', 'program', 'program.*')],
                     ['activities', 'calendar', 'Kegiatan', request()->routeIs('activities', 'activity', 'activity.*')],
                 ] as [$route, $icon, $label, $selected])
-                    <a href="{{ route($route) }}" @class(['nav-link', 'selected' => $selected]) @if($selected) aria-current="page" @endif>
-                        <x-icon :name="$icon" /> {{ $label }}
+                    <a href="{{ route($route) }}" @class(['nav-link', 'selected' => $selected]) title="{{ $label }}" @if($selected) aria-current="page" @endif>
+                        <x-icon :name="$icon" /> <span>{{ $label }}</span>
                     </a>
                 @endforeach
                 @if(auth()->user()->role === \App\Enums\Role::Mel)
                     <div class="nav-group">
                         <p class="nav-label">Administrasi</p>
-                        <a href="{{ route('users') }}" @class(['nav-link', 'selected' => request()->routeIs('users', 'user.*')]) @if(request()->routeIs('users', 'user.*')) aria-current="page" @endif><x-icon name="users" /> Pengguna</a>
-                        <a href="{{ route('settings') }}" @class(['nav-link', 'selected' => request()->routeIs('settings*')]) @if(request()->routeIs('settings*')) aria-current="page" @endif><x-icon name="settings" /> Pengaturan</a>
+                        <a href="{{ route('users') }}" title="Pengguna" @class(['nav-link', 'selected' => request()->routeIs('users', 'user.*')]) @if(request()->routeIs('users', 'user.*')) aria-current="page" @endif><x-icon name="users" /> <span>Pengguna</span></a>
+                        <a href="{{ route('settings') }}" title="Pengaturan" @class(['nav-link', 'selected' => request()->routeIs('settings*')]) @if(request()->routeIs('settings*')) aria-current="page" @endif><x-icon name="settings" /> <span>Pengaturan</span></a>
                     </div>
                 @endif
             </nav>
@@ -50,6 +50,8 @@
             <header class="topbar">
                 <div class="top-path">
                     <button class="menu-button" type="button" aria-expanded="false" aria-controls="navigasi" data-menu aria-label="Buka navigasi"><x-icon name="menu" /></button>
+                    <button class="sidebar-toggle" type="button" aria-expanded="true" aria-controls="navigasi" data-sidebar-toggle
+                        aria-label="Ciutkan navigasi" title="Ciutkan navigasi" hidden><x-icon name="sidebar" :size="17" /></button>
                     <span>Ruang kerja</span><x-icon name="chevron" :size="13" /><strong>{{ $section }}</strong>
                 </div>
                 <span class="today"><x-icon name="calendar" :size="17" /> {{ now()->translatedFormat('d F Y') }}</span>

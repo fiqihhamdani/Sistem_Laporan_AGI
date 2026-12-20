@@ -15,6 +15,7 @@
         @case('file') <path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h6"/> @break
         @case('download') <path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/> @break
         @case('exit') <path d="M10 4H4v16h6m-1-8h12m-4-4 4 4-4 4"/> @break
+        @case('sidebar') <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/> @break
         @case('menu') <path d="M4 6h16M4 12h16M4 18h16"/> @break
         @case('search') <circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/> @break
     @endswitch

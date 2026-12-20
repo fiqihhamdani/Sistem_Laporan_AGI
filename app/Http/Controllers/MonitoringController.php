@@ -135,6 +135,10 @@ class MonitoringController extends Controller
             ['path' => $request->url(), 'pageName' => 'halaman'],
         );
         $queue->withQueryString()->fragment('tindak-lanjut');
+        if ($role === Role::Mel) {
+            $documents = $queue->getCollection()->pluck(6)->filter();
+            (new Collection($documents->all()))->loadMissing('latestVersion.attachments');
+        }
         $finance = collect($finance)->sortBy(fn ($row) => ($row[3]->deadline ?? $row[1]->deadline)?->timestamp ?? PHP_INT_MAX);
         $financePage = max(1, $request->integer('halaman_keuangan', 1));
         $financeQueue = new LengthAwarePaginator(

@@ -38,6 +38,35 @@ if (mobileMenu) {
     mobile.addEventListener('change', () => toggleMenu(false));
 }
 
+const sidebarToggle = document.querySelector('[data-sidebar-toggle]');
+if (sidebarToggle) {
+    const shell = sidebarToggle.closest('.shell');
+
+    function setSidebarCompact(compact) {
+        shell.toggleAttribute('data-sidebar-compact', compact);
+        sidebarToggle.setAttribute('aria-expanded', String(!compact));
+        const label = compact ? 'Bentangkan navigasi' : 'Ciutkan navigasi';
+        sidebarToggle.setAttribute('aria-label', label);
+        sidebarToggle.title = label;
+    }
+
+    try {
+        setSidebarCompact(localStorage.getItem('agi-sidebar-compact') === 'true');
+    } catch {
+        setSidebarCompact(false);
+    }
+    sidebarToggle.hidden = false;
+    sidebarToggle.addEventListener('click', () => {
+        const compact = !shell.hasAttribute('data-sidebar-compact');
+        setSidebarCompact(compact);
+        try {
+            localStorage.setItem('agi-sidebar-compact', String(compact));
+        } catch {
+            // The navigation also works without preferences storage.
+        }
+    });
+}
+
 function openLinkedDocument() {
     const id = window.location.hash.slice(1);
     const panel = document.getElementById(id);
@@ -158,4 +187,35 @@ if (!reducedMotion.matches) {
             { duration: 205, easing: 'ease-out' },
         );
     }
+}
+
+const reviewQueue = document.querySelector('.mel-queue:has([data-review-link])');
+if (reviewQueue) {
+    import('./living/review-sheet').then(({ mountReviewSheet }) => mountReviewSheet(reviewQueue)).catch(() => {});
+}
+
+const programDraft = document.querySelector('[data-program-draft]');
+const programPreview = document.querySelector('[data-program-preview]');
+if (programDraft && programPreview) {
+    const count = programDraft.querySelector('[data-description-count]');
+    const codePreview = programPreview.querySelector('[data-program-code]');
+    const namePreview = programPreview.querySelector('[data-program-name]');
+    const descriptionPreview = programPreview.querySelector('[data-program-description]');
+
+    function updatePreview() {
+        const code = programDraft.elements.code.value.trim();
+        const name = programDraft.elements.name.value.trim();
+        const description = programDraft.elements.description.value;
+        count.hidden = false;
+        count.textContent = description.length + ' / 5000';
+        programPreview.hidden = !code && !name;
+        codePreview.hidden = !code;
+        codePreview.textContent = code;
+        namePreview.textContent = name || 'Nama program';
+        descriptionPreview.hidden = !description.trim();
+        descriptionPreview.textContent = description.trim();
+    }
+
+    programDraft.addEventListener('input', updatePreview);
+    updatePreview();
 }

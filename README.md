@@ -64,6 +64,7 @@ Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan
 ## Alur kerja
 
 - Manager Program membuat program dan kegiatan. Setiap kegiatan baru otomatis mendapat ToR, Berita Acara, dan PJUM pada tahap **Sebelum Kegiatan**, serta Absensi, Dokumentasi, dan Rencana Tindak Lanjut pada tahap **Sesudah Kegiatan**. Tim Keuangan memeriksa PJUM. Manager Program memeriksa dokumen bawaan lainnya dan dapat menambahkan persyaratan khusus. Daftar dan riwayat kegiatan yang sudah ada tetap berlaku.
+- Manager Program dapat menghapus program dan kegiatan dari halaman detail. Setelah konfirmasi, penghapusan mencakup dokumen, lampiran, dan riwayat terkait. Penghapusan program juga menghapus kegiatan dan penugasannya. Akun pengguna tetap tersedia.
 - Dokumentasi menerima 1–3 foto JPG per pengajuan. Untuk revisi, unggah kembali seluruh foto untuk versi baru. Rencana Tindak Lanjut mengharuskan tingkat urgensi (Rendah, Sedang, Tinggi, atau Mendesak) dan menerima catatan opsional. Urgensi dan foto disimpan per versi.
 - Manager MEL dan Manager Program mengatur akses tim dari halaman program.
 - Tim mengajukan dokumen langsung. Pemeriksa ditentukan dari jenis dokumen. Manager MEL dapat membantu Manager Program menyetujui dokumen Program pada tahap Sebelum dan Sesudah Kegiatan. Dokumen Keuangan, termasuk PJUM, tetap diperiksa Tim Keuangan. Revisi menyimpan catatan dan pengajuan ulang membuat versi baru.
