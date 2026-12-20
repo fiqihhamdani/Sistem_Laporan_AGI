@@ -10,7 +10,7 @@
         <a class="back-link" href="{{ route('program', $activity->program) }}">← Program {{ $activity->program->code }} <span>· {{ $activity->program->name }}</span></a>
         <x-status :state="$status" :label="\App\Models\Activity::STATUSES[$status]" />
     </div>
-    <div class="page-heading activity-heading">
+    <div class="page-heading activity-heading" id="tindakan-kegiatan">
         <h1>{{ $activity->name }}</h1>
         <div class="actions">
             @if($manager)<a class="button secondary" href="{{ route('activity.edit', [$activity->program, $activity]) }}">Ubah kegiatan</a>@endif
@@ -27,6 +27,7 @@
         <div><dt>Tenggat</dt><dd>{{ $activity->deadline?->translatedFormat('d F Y') ?? '—' }}</dd></div>
         <div><dt>Tim program</dt><dd>{{ $activity->program->users->pluck('name')->join(', ') ?: 'Belum ada penugasan' }}</dd></div>
     </dl>
+    <x-living.river :$activity />
     <nav class="phase-nav" aria-label="Tahap kegiatan">
         @foreach(['before', 'after'] as $phase)
             @php $tab = $activity->stage($phase); @endphp
@@ -56,8 +57,9 @@
                         $canUpload = $team && \App\Services\Workflow::canSubmit($document);
                         $canReview = $document->state === 'pending' && $user->can('review', $document);
                         $version = $document->versions->first();
+                        $failedUpload = $errors->any() && old('_upload_document') === (string) $document->id;
                     @endphp
-                    <details id="dokumen-{{ $document->id }}" class="document">
+                    <details id="dokumen-{{ $document->id }}" class="document" @if($failedUpload) open @endif>
                         <summary>
                             <span class="file-icon"><x-icon name="file" :size="19" /></span>
                             <span class="doc-name">
@@ -92,6 +94,7 @@
                             @if($canUpload)
                                 <form class="inline-form" method="post" enctype="multipart/form-data" action="{{ route('document.submit', $document) }}">
                                     @csrf
+                                    <input type="hidden" name="_upload_document" value="{{ $document->id }}">
                                     @if($document->submission_type === \App\Models\Document::PHOTOS)
                                         <label>
                                             Pilih 1–{{ \App\Models\Document::MAX_PHOTOS }} foto JPG
@@ -107,12 +110,12 @@
                                                 <select name="urgency" required>
                                                     <option value="">Pilih tingkat urgensi</option>
                                                     @foreach(\App\Enums\Urgency::cases() as $urgency)
-                                                        <option value="{{ $urgency->value }}" @selected($version?->urgency === $urgency)>{{ $urgency->label() }}</option>
+                                                        <option value="{{ $urgency->value }}" @selected(($failedUpload ? old('urgency') : $version?->urgency?->value) === $urgency->value)>{{ $urgency->label() }}</option>
                                                     @endforeach
                                                 </select>
                                             </label>
                                             <label>Catatan urgensi (opsional)
-                                                <textarea name="urgency_note" rows="2" maxlength="1000" placeholder="Jelaskan dampak atau waktu penanganan">{{ $version?->urgency_note }}</textarea>
+                                                <textarea name="urgency_note" rows="2" maxlength="1000" placeholder="Jelaskan dampak atau waktu penanganan">{{ $failedUpload ? old('urgency_note') : $version?->urgency_note }}</textarea>
                                             </label>
                                         </div>
                                     @endif

@@ -14,6 +14,7 @@ if (mobileMenu) {
         mobileMenu.setAttribute('aria-label', open ? 'Tutup navigasi' : 'Buka navigasi');
         backdrop.hidden = !open;
         content.inert = open;
+        document.body.classList.toggle('navigation-open', open);
         if (open) sidebar.querySelector('nav a').focus({preventScroll: true});
         if (restoreFocus) mobileMenu.focus();
     }
@@ -21,7 +22,18 @@ if (mobileMenu) {
     mobileMenu.addEventListener('click', () => toggleMenu(!sidebar.hasAttribute('data-open')));
     backdrop.addEventListener('click', () => toggleMenu(false, true));
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && sidebar.hasAttribute('data-open')) toggleMenu(false, true);
+        if (!sidebar.hasAttribute('data-open')) return;
+        if (event.key === 'Escape') {
+            toggleMenu(false, true);
+        } else if (event.key === 'Tab') {
+            const links = [...sidebar.querySelectorAll('a[href], button:not([disabled])')];
+            const stops = [mobileMenu, ...links];
+            const position = stops.indexOf(document.activeElement);
+            if (position === -1 || (!event.shiftKey && position === stops.length - 1) || (event.shiftKey && position === 0)) {
+                event.preventDefault();
+                (event.shiftKey ? stops.at(-1) : stops[0]).focus();
+            }
+        }
     });
     mobile.addEventListener('change', () => toggleMenu(false));
 }
@@ -89,3 +101,61 @@ window.addEventListener('pageshow', () => {
         button.removeAttribute('aria-busy');
     }
 });
+
+const landscape = document.querySelector('[data-forest]');
+const landscapeControl = document.querySelector('[data-forest-control]');
+if (landscape && landscapeControl) {
+    const landscapeScreen = window.matchMedia('(min-width: 900px) and (pointer: fine)');
+    const connection = navigator.connection;
+    if (landscapeScreen.matches && !reducedMotion.matches && !connection?.saveData
+        && (navigator.hardwareConcurrency ?? 4) >= 4 && (navigator.deviceMemory ?? 4) >= 4
+        && 'WebGL2RenderingContext' in window) {
+        const loadForest = () => {
+            import('./living/forest').then(({ mountForest }) => mountForest(landscape, landscapeControl)).catch(() => {
+                // The local landscape image remains visible if WebGL cannot be initialized.
+            });
+        };
+        if ('requestIdleCallback' in window) requestIdleCallback(loadForest, { timeout: 1400 });
+        else window.setTimeout(loadForest, 180);
+    }
+}
+
+const agendaPanel = document.querySelector('[data-living-agenda]');
+if (agendaPanel) import('./living/agenda').then(({ attachAgenda }) => attachAgenda(agendaPanel)).catch(() => {});
+
+const chartPanels = document.querySelectorAll('[data-monitor-chart]');
+if (chartPanels.length) {
+    const chartLoader = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            chartLoader.unobserve(entry.target);
+            const panel = entry.target.querySelector('[data-monitor-chart]');
+            import('./living/monitor-chart').then(({ attachMonitor }) => attachMonitor(panel)).catch(() => {});
+        }
+    }, { rootMargin: '220px' });
+    for (const chart of chartPanels) chartLoader.observe(chart.parentElement);
+}
+
+for (const tree of document.querySelectorAll('[data-tree]')) {
+    tree.addEventListener('toggle', async () => {
+        if (!tree.open || tree.dataset.loadingTree) return;
+        tree.dataset.loadingTree = 'true';
+        try {
+            const { attachTree } = await import('./living/tree');
+            if (tree.open) attachTree(tree);
+            else delete tree.dataset.loadingTree;
+        } catch {
+            tree.querySelector('[data-tree-graphic]').hidden = true;
+            delete tree.dataset.loadingTree;
+        }
+    });
+}
+
+if (!reducedMotion.matches) {
+    for (const value of document.querySelectorAll('[data-kpi]')) {
+        value.animate(
+            [{ opacity: .68, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }],
+            { duration: 205, easing: 'ease-out' },
+        );
+    }
+}

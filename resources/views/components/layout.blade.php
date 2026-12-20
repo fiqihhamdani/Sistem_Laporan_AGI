@@ -9,6 +9,7 @@
     <meta name="description" content="Pelaporan kegiatan dan pemantauan program Akar Global Inisiatif.">
     <title>{{ $title }} · Akar Global Inisiatif</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <noscript><style>@media(max-width:850px){.shell .sidebar{position:static;display:flex;width:100%;height:auto}.menu-button{display:none!important}}</style></noscript>
 </head>
 <body>
     <a class="skip" href="#konten">Lewati ke konten</a>

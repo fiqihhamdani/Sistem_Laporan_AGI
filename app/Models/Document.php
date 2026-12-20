@@ -36,6 +36,11 @@ class Document extends Model
         return $this->hasMany(DocumentVersion::class)->orderByDesc('number');
     }
 
+    public function latestVersion()
+    {
+        return $this->hasOne(DocumentVersion::class)->latestOfMany('number');
+    }
+
     public function reviewer(): Role
     {
         return $this->kind === 'finance' ? Role::Finance : Role::Program;

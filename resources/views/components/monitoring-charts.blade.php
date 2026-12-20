@@ -4,6 +4,20 @@
     $statusLabels = \App\Models\Activity::STATUSES;
     $approvalLabels = \App\Services\MonitoringProgress::APPROVAL_LABELS;
     $activityMax = max(1, (int) $displayPrograms->max(fn ($program) => $program->activities->count()));
+    $scope = $visualization['selected'] ? ['program' => $visualization['selected']->id] : [];
+    $colors = ['held' => '#a2474a', 'ready' => '#8e723d', 'running' => '#457f6a', 'reporting' => '#4c6c83', 'done' => '#52764c'];
+    $statusChart = [
+        'labels' => $displayPrograms->pluck('code')->values(),
+        'stacked' => true,
+        'series' => collect($statusLabels)->map(fn ($label, $key) => [
+            'label' => $label,
+            'entries' => $displayPrograms->map(fn ($program) => [
+                'count' => $program->statusCounts[$key],
+                'color' => $colors[$key],
+                'url' => route('activities', ['program' => $program->id, 'status' => $key]),
+            ])->values(),
+        ])->values(),
+    ];
     $approvalTotal = array_sum($visualization['approvals']);
 @endphp
 <section class="section monitoring" id="visualisasi" aria-labelledby="monitoring-title">
@@ -35,6 +49,12 @@
                     <h3 id="monitoring-status-title">Status kegiatan per program</h3>
                     <p>Panjang batang menunjukkan jumlah kegiatan.</p>
                 </figcaption>
+                @if($displayPrograms->sum(fn ($program) => $program->activities->count()))
+                    <div data-monitor-chart hidden aria-hidden="true">
+                        <script type="application/json">{!! \Illuminate\Support\Js::encode($statusChart) !!}</script>
+                        <div data-chart-surface></div>
+                    </div>
+                @endif
                 <ul class="monitoring-programs" role="list">
                     @foreach($displayPrograms as $program)
                         <li class="monitoring-program">
@@ -53,7 +73,7 @@
                                 <ul class="chart-breakdown" role="list">
                                     @foreach($statusLabels as $key => $label)
                                         @if($program->statusCounts[$key] > 0)
-                                            <li><i class="signal signal-{{ $key }}" aria-hidden="true"></i><b>{{ $program->statusCounts[$key] }}</b> {{ $label }}</li>
+                                            <li><i class="signal signal-{{ $key }}" aria-hidden="true"></i><a href="{{ route('activities', ['program' => $program->id, 'status' => $key]) }}"><b>{{ $program->statusCounts[$key] }}</b> {{ $label }}</a></li>
                                         @endif
                                     @endforeach
                                 </ul>
@@ -104,6 +124,9 @@
                             @if($percent !== null)
                                 <div class="chart-label"><span>{{ $approved }} dari {{ $total }} dokumen disetujui</span><strong>{{ $percent }}%</strong></div>
                                 <span class="chart-track phase-{{ $key }}" aria-hidden="true"><i style="--segment: {{ $percent }}%"></i></span>
+                                @if($approved < $total)
+                                    <a class="text-link" href="{{ route('activities', $scope + ['dokumen' => $key]) }}">Lihat kegiatan dengan dokumen tertunda <x-icon name="arrow" :size="15" /></a>
+                                @endif
                             @else
                                 <p class="muted">Tidak ada dokumen wajib.</p>
                             @endif

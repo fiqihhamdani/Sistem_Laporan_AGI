@@ -95,9 +95,19 @@ class ManagementController extends Controller
     public function users(Request $request)
     {
         $this->requireMel($request);
-        $users = User::with('programs')->orderBy('name')->paginate(15);
+        $search = trim($request->string('q')->limit(100)->toString());
+        $roleInput = $request->query('peran');
+        $role = is_string($roleInput) ? Role::tryFrom($roleInput) : null;
+        $programs = Program::orderBy('code')->get(['id', 'code']);
+        $assignment = $programs->find($request->integer('program'));
+        $users = User::with('programs')
+            ->when($search !== '', fn ($query) => $query->where(fn ($name) => $name
+                ->where('name', 'like', "%$search%")->orWhere('email', 'like', "%$search%")))
+            ->when($role, fn ($query) => $query->where('role', $role->value))
+            ->when($assignment, fn ($query) => $query->whereHas('programs', fn ($program) => $program->whereKey($assignment->id)))
+            ->orderBy('name')->paginate(15)->withQueryString();
 
-        return view('users', compact('users'));
+        return view('users', compact('users', 'search', 'role', 'programs', 'assignment'));
     }
 
     public function userForm(Request $request, ?User $account = null)

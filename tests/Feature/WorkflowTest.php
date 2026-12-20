@@ -363,6 +363,39 @@ class WorkflowTest extends TestCase
         }
     }
 
+    public function test_filtered_activity_lists_and_program_tree_use_the_same_acl_and_status(): void
+    {
+        $other = Program::create(['code' => '40.10', 'name' => 'Di luar penugasan']);
+        $this->activity($other, 'Kegiatan privat');
+        $programId = $this->program->id;
+        $this->activity->stage('before')->documents()->create(['name' => 'Persiapan', 'kind' => 'program']);
+
+        $ready = $this->activity($this->program, 'Agenda siap');
+        $ready->stage('before')->update(['state' => 'approved']);
+        $running = $this->activity($this->program, 'Agenda berjalan');
+        $running->update(['started_at' => now()]);
+        $reporting = $this->activity($this->program, 'Agenda pelaporan');
+        $reporting->update(['started_at' => now(), 'ended_at' => now()]);
+        $done = $this->activity($this->program, 'Agenda tuntas');
+        $done->stage('after')->update(['state' => 'approved']);
+
+        $this->actingAs($this->lead);
+        foreach ([$this->activity, $ready, $running, $reporting, $done] as $activity) {
+            $result = $this->get(route('activities', ['program' => $programId, 'status' => $activity->status()]))
+                ->assertOk()->viewData('activities');
+            $this->assertSame([$activity->id], $result->pluck('id')->all());
+        }
+
+        $this->get(route('dashboard'))->assertOk()->assertSee('Pohon program')->assertSee('Kegiatan selesai')
+            ->assertDontSee('Kegiatan privat');
+        $this->get(route('activities', ['program' => $other->id, 'status' => 'held']))->assertNotFound();
+        $pending = $this->get(route('activities', ['program' => $programId, 'dokumen' => 'before']))
+            ->assertOk()->viewData('activities');
+        $this->assertSame([$this->activity->id], $pending->pluck('id')->all());
+        $this->get(route('activity', $this->activity))->assertOk()->assertSee('Alur kegiatan')
+            ->assertSee('data-river-state="locked"', false);
+    }
+
     private function createActivityWithDefaults(): Activity
     {
         $this->actingAs($this->manager)

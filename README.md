@@ -1,6 +1,6 @@
 # Sistem Pelaporan dan Monitoring Akar Global Inisiatif
 
-Aplikasi internal berbasis Laravel 12, Blade, Vite, dan MySQL 8.4. Satu program dapat memuat beberapa kegiatan. Setiap kegiatan memiliki daftar dokumen dan alur persetujuan tersendiri untuk tahap Sebelum Kegiatan dan Sesudah Kegiatan.
+Aplikasi internal berbasis Laravel 12, Blade, Vite, dan MySQL 8.4. Antarmuka memakai Tailwind CSS, Vue 3 dengan TypeScript untuk kalender, dan Apache ECharts untuk diagram interaktif. Satu program dapat memuat beberapa kegiatan. Setiap kegiatan memiliki daftar dokumen dan alur persetujuan tersendiri untuk tahap Sebelum Kegiatan dan Sesudah Kegiatan.
 
 ## Menjalankan dengan Docker Compose
 
@@ -81,6 +81,7 @@ cp -n .env.testing.example .env.testing
 docker compose run --rm --no-deps app php artisan key:generate --env=testing
 docker compose --profile test up -d --wait mysql-test
 docker compose run --rm --no-deps app php artisan test
+npm run typecheck
 npm run build
 ```
 
@@ -90,6 +91,13 @@ Jika menjalankan pengujian tanpa Docker, arahkan `.env.testing` ke MySQL penguji
 
 Pengujian mencakup login, akses tiap peran, unggah dan pemeriksaan, persetujuan bertahap, riwayat revisi, kegiatan yang tetap independen, serta penolakan akses lintas program termasuk tautan unduhan. Alur masuk, pengajuan ulang, pemeriksaan, dan persetujuan juga dijalankan di Chromium pada 1440 × 1000 dan 390 × 844.
 
+## AGI Living Workspace
+
+- Dasbor menyesuaikan isi dengan enam peran yang ada. Filter program membatasi ringkasan, antrean, dan diagram pada program yang boleh dilihat.
+- Diagram status menghitung kegiatan. Posisi persetujuan menghitung tahap yang sudah dibuka. Kelengkapan membandingkan dokumen disetujui dengan semua dokumen wajib pada tahap terkait, termasuk tahap yang belum dibuka. Diagram RTL memakai urgensi pada versi terakhir setiap dokumen.
+- Pohon program menyediakan tautan dari cabang kegiatan ke tahap dan dokumen. Daftar bertingkat tetap tersedia ketika diagram tidak bisa dimuat. Alur sungai di detail kegiatan menandai tahap terbuka, terkunci, dan sudah selesai menggunakan status Laravel.
+- Lanskap masuk memakai Three.js dan GSAP secara opsional. Pengguna bisa menjeda lanskap. Gambar WebP tetap tersedia di perangkat kecil, saat pengurangan gerakan aktif, dan jika WebGL tidak dapat dijalankan.
+
 ## Aset identitas
 
-Halaman masuk menggunakan bidang merah dan identitas teks sementara. Logo dan foto resmi tidak tersedia di repositori dan akses ke `akar.or.id` dari lingkungan cloud ditolak. Untuk memakai logo resmi, letakkan berkas di `public/brand/akar-logo.svg`. Untuk foto dokumentasi resmi di halaman masuk, letakkan JPEG di `public/brand/dokumentasi-akar.jpg`.
+`public/brand/lanskap-agi.webp` adalah ilustrasi lanskap yang dibuat untuk antarmuka. Nama organisasi ditampilkan sebagai teks sampai logo resmi tersedia. Untuk menggunakan aset yang telah diizinkan, tempatkan logo di `public/brand/akar-logo.svg` dan foto dokumentasi di `public/brand/dokumentasi-akar.jpg`. Halaman masuk mendeteksi foto tersebut saat dirender.

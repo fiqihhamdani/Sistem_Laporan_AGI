@@ -12,17 +12,16 @@
 <body class="login-page">
     <div class="login-shell">
         <section class="login-cover" aria-label="Identitas Akar Global Inisiatif">
-            @if(is_file(public_path('brand/dokumentasi-akar.jpg')))
-                <img class="login-cover-photo" src="{{ asset('brand/dokumentasi-akar.jpg') }}" alt="">
-            @else
-                <div class="login-contours" aria-hidden="true">
-                    @for($line = 0; $line < 9; $line++)
-                        <span style="--line-index: {{ $line }}"></span>
-                    @endfor
-                </div>
-            @endif
+            @php $officialPhoto = is_file(public_path('brand/dokumentasi-akar.jpg')); @endphp
+            <img class="login-cover-photo" src="{{ asset($officialPhoto ? 'brand/dokumentasi-akar.jpg' : 'brand/lanskap-agi.webp') }}"
+                alt="" fetchpriority="high" decoding="async">
+            <div class="forest-scene" data-forest @if($officialPhoto) data-official-photo @endif aria-hidden="true"></div>
+            <div class="forest-shade" aria-hidden="true"></div>
             <x-brand :linked="false" />
-            <p class="login-product"><span>Pelaporan &amp;</span> <span>Monitoring</span></p>
+            <div class="login-landscape-copy">
+                <p class="login-product"><span>Pelaporan dan</span> <span>Monitoring Program</span></p>
+                <button class="landscape-control" type="button" data-forest-control hidden>Jeda lanskap</button>
+            </div>
         </section>
         <main class="login-main">
             <h1>Masuk ke ruang kerja</h1>
@@ -30,7 +29,8 @@
             <x-messages />
             <form method="post" action="{{ route('login.submit') }}" class="form-stack">
                 @csrf
-                <label>Alamat email<input name="email" type="email" autocomplete="username" value="{{ old('email') }}" required></label>
+                <label>Alamat email<input name="email" type="email" autocomplete="username" value="{{ old('email') }}" @error('email') aria-invalid="true" aria-describedby="login-email-error" @enderror required>
+                    @error('email')<small class="login-field-error" id="login-email-error">{{ $message }}</small>@enderror</label>
                 <label>Kata sandi<input name="password" type="password" autocomplete="current-password" required></label>
                 <button class="button primary" type="submit">Masuk <x-icon name="arrow" :size="17" /></button>
             </form>

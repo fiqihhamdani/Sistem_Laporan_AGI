@@ -3,13 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Role;
+use App\Enums\Urgency;
 use App\Models\Activity;
+use App\Models\Document;
 use App\Models\Program;
 use App\Models\SystemSetting;
 use App\Services\MonitoringProgress;
 use App\Services\Workflow;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 class MonitoringController extends Controller
@@ -17,18 +21,55 @@ class MonitoringController extends Controller
     public function dashboard(Request $request, MonitoringProgress $progress)
     {
         $user = $request->user();
-        $programs = Program::visibleTo($user)->with('activities.stages.documents')->orderBy('code')->get();
+        $programOptions = Program::visibleTo($user)->orderBy('code')->get();
+        $selectedProgram = $this->selectedProgram($request, $programOptions);
+        $programs = $selectedProgram ? $programOptions->where('id', $selectedProgram->id) : $programOptions;
+        $programs->load('activities.stages.documents');
+
+        $role = $user->role;
+        $activities = $programs->flatMap->activities;
+        $financeCounts = array_fill_keys(array_keys(Document::STATUSES), 0);
+        $financeState = $request->query('keuangan', 'pending');
+        $financeState = is_string($financeState) && isset($financeCounts[$financeState]) ? $financeState : 'pending';
+        $finance = [];
+        $tracksUrgency = in_array($role, [Role::Director, Role::Program, Role::Mel], true);
+        $urgencyCounts = array_fill_keys(array_column(Urgency::cases(), 'value'), 0);
+        $followUps = [];
+        if ($tracksUrgency || $role === Role::Finance) {
+            $tracked = $activities->flatMap->stages->flatMap->documents->filter(
+                fn (Document $document) => $role === Role::Finance
+                    ? $document->reviewer() === Role::Finance
+                    : $document->submission_type === Document::FOLLOW_UP,
+            );
+            (new Collection($tracked->all()))->load('latestVersion');
+        }
         $counts = array_fill_keys(array_keys(Activity::STATUSES), 0);
         $tasks = [];
         foreach ($programs as $program) {
             $programCounts = array_fill_keys(array_keys(Activity::STATUSES), 0);
             foreach ($program->activities as $activity) {
+                $activity->setRelation('program', $program);
                 $status = $activity->status();
                 $counts[$status]++;
                 $programCounts[$status]++;
                 foreach ($activity->stages as $stage) {
                     $stage->setRelation('activity', $activity);
-                    if (! $stage->isActive() || $stage->state === 'approved') {
+                    if (! $stage->isActive()) {
+                        continue;
+                    }
+                    foreach ($stage->documents as $document) {
+                        if ($role === Role::Finance && $document->reviewer() === Role::Finance) {
+                            $financeCounts[$document->state]++;
+                            if ($document->state === $financeState) {
+                                $finance[] = [$program, $activity, $stage, $document];
+                            }
+                        }
+                        if ($tracksUrgency && $document->submission_type === Document::FOLLOW_UP && ($level = $document->latestVersion?->urgency)) {
+                            $urgencyCounts[$level->value]++;
+                            $followUps[] = [$activity, $stage, $document, $level];
+                        }
+                    }
+                    if ($stage->state === 'approved') {
                         continue;
                     }
 
@@ -61,25 +102,57 @@ class MonitoringController extends Controller
             $tasks->forPage($page, 6)->values(), $tasks->count(), 6, $page,
             ['path' => $request->url(), 'pageName' => 'halaman'],
         );
-        $queue->fragment('tindak-lanjut');
+        $queue->withQueryString()->fragment('tindak-lanjut');
+        $finance = collect($finance)->sortBy(fn ($row) => ($row[3]->deadline ?? $row[1]->deadline)?->timestamp ?? PHP_INT_MAX);
+        $financePage = max(1, $request->integer('halaman_keuangan', 1));
+        $financeQueue = new LengthAwarePaginator(
+            $finance->forPage($financePage, 8)->values(), $finance->count(), 8, $financePage,
+            ['path' => $request->url(), 'pageName' => 'halaman_keuangan'],
+        );
+        $financeQueue->withQueryString()->fragment('tindak-lanjut');
 
-        $visualization = null;
-        if (in_array($user->role, [Role::Director, Role::Program, Role::Mel, Role::Lead], true)) {
-            $programId = filter_var($request->query('program'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-            $selectedProgram = $programId ? $programs->firstWhere('id', $programId) : null;
-            abort_if($request->filled('program') && $selectedProgram === null, 404);
-
-            $displayPrograms = $selectedProgram === null ? $programs : $programs->where('id', $selectedProgram->id);
-            $visualization = $progress->summarize($displayPrograms) + [
-                'selected' => $selectedProgram,
-                'programs' => $displayPrograms,
-            ];
-            if ($selectedProgram) {
-                $queue->appends(['program' => $selectedProgram->id]);
-            }
+        $visualization = in_array($role, [Role::Director, Role::Program, Role::Mel, Role::Lead], true)
+            ? $progress->summarize($programs) + ['selected' => $selectedProgram, 'programs' => $programs]
+            : null;
+        $urgencyInput = $request->query('urgensi');
+        $urgency = is_string($urgencyInput) ? Urgency::tryFrom($urgencyInput) : null;
+        $followUps = collect($followUps)->when($urgency, fn ($items) => $items->filter(fn ($item) => $item[3] === $urgency));
+        $followUpPage = max(1, $request->integer('halaman_rtl', 1));
+        $followUps = new LengthAwarePaginator(
+            $followUps->forPage($followUpPage, 6)->values(), $followUps->count(), 6, $followUpPage,
+            ['path' => $request->url(), 'pageName' => 'halaman_rtl'],
+        );
+        $followUps->withQueryString()->fragment('urgensi-rtl');
+        $agenda = null;
+        if ($role === Role::Program || $role->isAssignedTeam()) {
+            $monthInput = $request->query('bulan');
+            $month = is_string($monthInput) && preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $monthInput)
+                ? Carbon::createFromFormat('!Y-m', $monthInput) : now()->startOfMonth();
+            $scheduled = $activities->filter(fn ($activity) => $activity->scheduled_on?->format('Y-m') === $month->format('Y-m'))
+                ->sortBy('scheduled_on')->groupBy(fn ($activity) => $activity->scheduled_on->toDateString());
+            $today = now()->toDateString();
+            $selectedDate = $month->isCurrentMonth()
+                ? ($scheduled->keys()->first(fn ($day) => $day >= $today) ?? $today)
+                : ($scheduled->keys()->first() ?? $month->toDateString());
+            $unscheduled = $activities->whereNull('scheduled_on')->take(3);
+            $nextActivity = $activities->filter(fn ($activity) => $activity->scheduled_on && $activity->scheduled_on->toDateString() >= $today)
+                ->sortBy('scheduled_on')->first();
+            $agenda = compact('month', 'scheduled', 'selectedDate', 'today', 'unscheduled', 'nextActivity');
         }
 
-        return view('dashboard', compact('programs', 'counts', 'queue', 'visualization'));
+        return view('dashboard', compact(
+            'role', 'programs', 'programOptions', 'selectedProgram', 'counts', 'queue', 'visualization',
+            'financeCounts', 'financeState', 'financeQueue', 'urgencyCounts', 'urgency', 'followUps', 'tracksUrgency', 'agenda',
+        ));
+    }
+
+    private function selectedProgram(Request $request, Collection $programs): ?Program
+    {
+        $id = filter_var($request->query('program'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $program = $id ? $programs->firstWhere('id', $id) : null;
+        abort_if($request->filled('program') && $program === null, 404);
+
+        return $program;
     }
 
     public function programs(Request $request)
@@ -95,12 +168,23 @@ class MonitoringController extends Controller
     public function activities(Request $request)
     {
         $search = trim($request->string('q')->limit(100)->toString());
-        $query = Activity::whereIn('program_id', Program::visibleTo($request->user())->select('id'))
-            ->when($search !== '', fn ($q) => $q->where('name', 'like', "%$search%"))
-            ->with('program', 'stages.documents')->orderBy('scheduled_on')->orderBy('id');
-        $activities = $query->paginate(15)->withQueryString();
+        $programs = Program::visibleTo($request->user())->orderBy('code')->get(['id', 'code', 'name']);
+        $selectedProgram = $this->selectedProgram($request, $programs);
+        $status = $request->query('status');
+        $status = is_string($status) && isset(Activity::STATUSES[$status]) ? $status : null;
+        $phase = $request->query('dokumen');
+        $pendingPhase = in_array($phase, ['before', 'after'], true) ? $phase : null;
+        $activities = Activity::whereIn('program_id', $programs->modelKeys())
+            ->when($selectedProgram, fn ($query) => $query->whereBelongsTo($selectedProgram))
+            ->when($status, fn ($query) => $query->withStatus($status))
+            ->when($pendingPhase, fn ($query) => $query->whereHas('stages', fn ($stage) => $stage
+                ->where('phase', $pendingPhase)
+                ->whereHas('documents', fn ($document) => $document->where('state', '!=', 'approved'))))
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', "%$search%"))
+            ->with('program', 'stages.documents')->orderBy('scheduled_on')->orderBy('id')
+            ->paginate(15)->withQueryString();
 
-        return view('activities', compact('activities', 'search'));
+        return view('activities', compact('activities', 'search', 'programs', 'selectedProgram', 'status', 'pendingPhase'));
     }
 
     public function program(Program $program)

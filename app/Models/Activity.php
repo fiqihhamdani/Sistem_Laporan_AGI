@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Activity extends Model
@@ -31,6 +32,27 @@ class Activity extends Model
     public function stage(string $phase): Stage
     {
         return $this->stages->firstWhere('phase', $phase);
+    }
+
+    public function scopeWithStatus(Builder $query, string $status): Builder
+    {
+        $approved = fn ($stage, string $phase) => $stage->where('phase', $phase)->where('state', 'approved');
+        if ($status === 'done') {
+            return $query->whereHas('stages', fn ($stage) => $approved($stage, 'after'));
+        }
+        $query->whereDoesntHave('stages', fn ($stage) => $approved($stage, 'after'));
+        if ($status === 'reporting') {
+            return $query->whereNotNull('ended_at');
+        }
+        $query->whereNull('ended_at');
+        if ($status === 'running') {
+            return $query->whereNotNull('started_at');
+        }
+        $query->whereNull('started_at');
+
+        return $status === 'ready'
+            ? $query->whereHas('stages', fn ($stage) => $approved($stage, 'before'))
+            : $query->whereDoesntHave('stages', fn ($stage) => $approved($stage, 'before'));
     }
 
     public function status(): string

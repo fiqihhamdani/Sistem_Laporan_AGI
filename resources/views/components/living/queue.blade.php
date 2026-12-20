@@ -1,0 +1,44 @@
+@props(['queue', 'queueTitle'])
+<section class="work-queue" id="tindak-lanjut">
+    <div class="section-heading">
+        <h2>{{ $queueTitle }}</h2>
+        <span class="total-label">{{ $queue->total() }} tindak lanjut</span>
+    </div>
+    <div class="table-wrap task-surface">
+        <table class="task-table">
+            <thead><tr><th scope="col">Tindak lanjut</th><th scope="col">Program &amp; kegiatan</th><th scope="col">Penanggung jawab</th><th scope="col">Tenggat</th><th scope="col">Tindakan</th></tr></thead>
+            <tbody>
+                @forelse($queue as [$program, $activity, $stage, $title, $owner, $deadline, $document])
+                    @php
+                        $action = match (true) {
+                            auth()->user()->role === \App\Enums\Role::Director => 'Lihat',
+                            $document?->state === 'pending' => 'Periksa',
+                            $document?->state === 'revision' => 'Revisi',
+                            $document?->state === 'missing' => 'Unggah',
+                            default => 'Tinjau',
+                        };
+                    @endphp
+                    <tr>
+                        <td data-label="Tindak lanjut">
+                            <div class="task-title"><span class="file-icon"><x-icon :name="$document ? 'file' : 'clock'" :size="18" /></span>
+                            <span><strong>{{ $title }}</strong>
+                                @if($document)
+                                    <x-status :state="$document->state" :label="\App\Models\Document::STATUSES[$document->state]" />
+                                @else
+                                    <small>{{ $stage->label() }}</small>
+                                @endif
+                            </span></div>
+                        </td>
+                        <td data-label="Kegiatan"><strong class="row-activity">{{ $activity->name }}</strong><small>Program {{ $program->code }}</small></td>
+                        <td data-label="Penanggung jawab">{{ $owner }}</td>
+                        <td data-label="Tenggat">{{ $deadline?->translatedFormat('d M Y') ?? '—' }}</td>
+                        <td class="row-link"><a href="{{ route('activity', ['activity' => $activity, 'tahap' => $stage->phase]) }}{{ $document ? '#dokumen-'.$document->id : '#alur' }}" class="text-link row-action" aria-label="{{ $action }} {{ $title }} pada {{ $activity->name }}">{{ $action }} <x-icon name="arrow" :size="15" /></a></td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5" class="empty">Tidak ada tindak lanjut untuk peran Anda saat ini.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    <x-pager :items="$queue" />
+</section>

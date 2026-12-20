@@ -1,3 +1,9 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "./living.css";
+@source "../views";
+@source "../js";
+
 :root {
     font-family: "DM Sans Variable", system-ui, sans-serif;
     color: #282522;
@@ -13,11 +19,11 @@
     --soft-red: #f8e9e9;
     --serif: "Newsreader Variable", Georgia, serif;
     --layout-pad: clamp(1rem, 2.5vw, 2.65rem);
-    --nav-ink: #321f25;
-    --nav-text: #f9eeeb;
-    --nav-muted: #ccb8b8;
-    --nav-rule: #62454b;
-    --accent-light: #f1a3a7;
+    --nav-ink: #18382c;
+    --nav-text: #f5f6ed;
+    --nav-muted: #c7d1ba;
+    --nav-rule: #466451;
+    --accent-light: #f1a4aa;
     --topbar-height: 54px;
     --motion: 190ms;
     font-synthesis: none;
@@ -310,12 +316,6 @@ legend { font-size: .85rem; font-weight: 650; padding-inline: .2rem; }
 }
 .login-product span { display: block; }
 .login-cover-photo { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: .24; }
-.login-contours { position: absolute; z-index: -1; inset: auto -36% -54% auto; width: 118%; aspect-ratio: 1.04; pointer-events: none; }
-.login-contours span {
-    position: absolute; inset: 0; border: 1px solid rgba(250,197,166,.34);
-    border-radius: 53% 47% 71% 29% / 63% 39% 61% 37%; transform-origin: 59% 53%;
-    transform: rotate(calc(-36deg + var(--line-index) * 5deg)) scale(calc(1 - var(--line-index) * .077));
-}
 .login-main { padding: clamp(1.25rem,4.4vw,3.55rem); }
 .login-main h1 { font-size: clamp(2.05rem,3.05vw,2.75rem); }
 .login-main > p { margin: .33rem 0 1.18rem; font-size: .88rem; }
@@ -379,7 +379,6 @@ legend { font-size: .85rem; font-weight: 650; padding-inline: .2rem; }
     .login-cover { gap: 1rem; }
     .login-product { font-size: clamp(1.95rem, 7.8vw, 2.95rem); }
     .login-product span { display: inline; }
-    .login-contours { inset: auto -30% -100% auto; width: 92%; }
     .login-main input { font-size: 1rem; }
 }
 @media (max-width: 410px) {
