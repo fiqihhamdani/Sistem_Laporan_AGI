@@ -1,7 +1,7 @@
 <x-layout :title="$program->name" section="Program">
     <a class="back-link" href="{{ route('programs') }}">← Semua program</a>
     <div class="page-heading">
-        <div><span class="code">Program {{ $program->code }}</span><h1>{{ $program->name }}</h1>@if($program->description)<p class="muted">{{ $program->description }}</p>@endif</div>
+        <div><h1>{{ $program->name }}</h1>@if($program->description)<p class="muted">{{ $program->description }}</p>@endif</div>
         <div class="actions">
             @can('assign', \App\Models\Program::class)<a class="button secondary" href="{{ route('program.team', $program) }}">Atur tim</a>@endcan
             @can('manage', \App\Models\Program::class)

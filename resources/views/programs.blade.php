@@ -5,7 +5,7 @@
     </div>
     <div class="list-toolbar">
         <form class="search-form" method="get">
-            <label class="sr-only" for="q">Cari program</label><input id="q" name="q" type="search" value="{{ $search }}" placeholder="Cari nama atau kode program">
+            <label class="sr-only" for="q">Cari program</label><input id="q" name="q" type="search" value="{{ $search }}" placeholder="Cari nama program">
             <button class="button secondary"><x-icon name="search" :size="17" /> Cari</button>
         </form>
         <span class="result-count">{{ $programs->total() }} program{{ $search !== '' ? ' ditemukan' : '' }}</span>
@@ -13,7 +13,7 @@
     <div class="panel">
         @forelse($programs as $program)
             <a class="directory-row" href="{{ route('program', $program) }}">
-                <span><small class="code">Program {{ $program->code }}</small><strong>{{ $program->name }}</strong></span>
+                <span><strong>{{ $program->name }}</strong></span>
                 <span class="summary-meta">{{ $program->activities_count }} kegiatan <x-icon name="arrow" :size="18" /></span>
             </a>
         @empty

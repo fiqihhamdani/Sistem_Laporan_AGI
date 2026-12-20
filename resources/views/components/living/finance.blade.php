@@ -19,7 +19,7 @@
             <select name="program" id="finance-program">
                 <option value="">Semua program</option>
                 @foreach($programs as $program)
-                    <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->code }} · {{ $program->name }}</option>
+                    <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->name }}</option>
                 @endforeach
             </select>
             <button class="button secondary" type="submit">Terapkan</button>
@@ -35,7 +35,7 @@
                         @if($document->latestVersion)<small>Versi {{ $document->latestVersion->number }}</small>@endif
                         @if($document->revision_note)<small>{{ \Illuminate\Support\Str::limit($document->revision_note, 90) }}</small>@endif
                     </td>
-                    <td data-label="Kegiatan">{{ $activity->name }}<small>Program {{ $program->code }}</small></td>
+                    <td data-label="Kegiatan">{{ $activity->name }}<small>{{ $activity->code }} · {{ $program->name }}</small></td>
                     <td data-label="Status"><x-status :state="$document->state" :label="\App\Models\Document::STATUSES[$document->state]" /></td>
                     <td data-label="Tenggat">{{ ($document->deadline ?? $activity->deadline)?->translatedFormat('d M Y') ?? '—' }}</td>
                     <td class="row-link"><a class="text-link row-action" href="{{ route('activity', ['activity' => $activity, 'tahap' => $stage->phase]) }}#dokumen-{{ $document->id }}"

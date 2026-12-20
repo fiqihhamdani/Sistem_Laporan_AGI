@@ -12,7 +12,7 @@
             <label><span class="sr-only">Penugasan program</span><select name="program">
                 <option value="">Semua penugasan</option>
                 @foreach($programs as $program)
-                    <option value="{{ $program->id }}" @selected($assignment?->is($program))>Program {{ $program->code }}</option>
+                    <option value="{{ $program->id }}" @selected($assignment?->is($program))>{{ $program->name }}</option>
                 @endforeach
             </select></label>
             <button class="button secondary" type="submit"><x-icon name="search" :size="16" /> Terapkan</button>
@@ -27,7 +27,7 @@
                     <tr>
                         <td data-label="Pengguna"><strong>{{ $person->name }}</strong><small>{{ $person->email }}</small></td>
                         <td data-label="Peran">{{ $person->role->label() }}</td>
-                        <td data-label="Program">{{ $person->role->isAssignedTeam() ? ($person->programs->pluck('code')->join(', ') ?: 'Belum ditugaskan') : 'Lintas program' }}</td>
+                        <td data-label="Program">{{ $person->role->isAssignedTeam() ? ($person->programs->pluck('name')->join(', ') ?: 'Belum ditugaskan') : 'Lintas program' }}</td>
                         <td data-label="Status"><x-status :state="$person->active ? 'approved' : 'missing'" :label="$person->active ? 'Aktif' : 'Nonaktif'" /></td>
                         <td class="row-link"><a class="text-link" href="{{ route('user.edit', $person) }}">Ubah</a></td>
                     </tr>

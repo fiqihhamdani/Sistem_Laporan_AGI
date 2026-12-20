@@ -7,8 +7,9 @@
             @forelse($activities as $activity)
                 <tr>
                     <th class="activity-name" scope="row">
-                        @if($showProgram)<small class="code">Program {{ $activity->program->code }}</small>@endif
+                        <small class="code activity-code">{{ $activity->code }}</small>
                         <a href="{{ route('activity', $activity) }}">{{ $activity->name }}</a>
+                        @if($showProgram)<small class="muted">{{ $activity->program->name }}</small>@endif
                     </th>
                     <td data-label="Status" class="activity-status"><x-status :state="$activity->status()" :label="\App\Models\Activity::STATUSES[$activity->status()]" /></td>
                     <td data-label="Jadwal" class="activity-date">{{ $activity->scheduled_on?->translatedFormat('d M Y') ?? '—' }}</td>

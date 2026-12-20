@@ -9,7 +9,7 @@
         'days' => $month->daysInMonth,
         'events' => $scheduled->map(fn ($items) => $items->map(fn ($activity) => [
             'name' => $activity->name,
-            'context' => 'Program '.$activity->program->code.($activity->location ? ' · '.$activity->location : ''),
+            'context' => $activity->code.' · '.$activity->program->name.($activity->location ? ' · '.$activity->location : ''),
             'url' => route('activity', $activity),
         ])->values()),
     ];
@@ -26,14 +26,14 @@
     <div data-calendar></div>
     <ul class="role-list" data-agenda-fallback>
         @forelse($scheduled->flatten(1) as $activity)
-            <li><a href="{{ route('activity', $activity) }}"><span>{{ $activity->name }}<small>{{ $activity->scheduled_on->translatedFormat('d M Y') }}</small></span><x-icon name="arrow" :size="15" /></a></li>
+            <li><a href="{{ route('activity', $activity) }}"><span>{{ $activity->name }}<small>{{ $activity->code }} · {{ $activity->scheduled_on->translatedFormat('d M Y') }}</small></span><x-icon name="arrow" :size="15" /></a></li>
         @empty
             <li class="muted">Belum ada jadwal pada bulan ini.</li>
         @endforelse
     </ul>
     @if($nextActivity && $nextActivity->scheduled_on->format('Y-m') !== $data['month'])
         <ul class="role-list agenda-upcoming">
-            <li><a href="{{ route('activity', $nextActivity) }}"><span>{{ $nextActivity->name }}<small>Kegiatan terdekat · {{ $nextActivity->scheduled_on->translatedFormat('d M Y') }}</small></span><x-icon name="arrow" :size="15" /></a></li>
+            <li><a href="{{ route('activity', $nextActivity) }}"><span>{{ $nextActivity->name }}<small>{{ $nextActivity->code }} · Kegiatan terdekat · {{ $nextActivity->scheduled_on->translatedFormat('d M Y') }}</small></span><x-icon name="arrow" :size="15" /></a></li>
         </ul>
     @endif
     @if($unscheduled->isNotEmpty())
@@ -41,7 +41,7 @@
             <summary>Belum dijadwalkan</summary>
             <ul class="role-list">
                 @foreach($unscheduled as $activity)
-                    <li><a href="{{ route('activity', $activity) }}"><span>{{ $activity->name }}<small>Program {{ $activity->program->code }}</small></span><x-icon name="arrow" :size="15" /></a></li>
+                    <li><a href="{{ route('activity', $activity) }}"><span>{{ $activity->name }}<small>{{ $activity->code }} · {{ $activity->program->name }}</small></span><x-icon name="arrow" :size="15" /></a></li>
                 @endforeach
             </ul>
         </details>

@@ -8,7 +8,7 @@
     <select name="program" id="{{ $inputId }}">
         <option value="">Semua program</option>
         @foreach($programs as $program)
-            <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->code }} · {{ $program->name }}</option>
+            <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->name }}</option>
         @endforeach
     </select>
     <button class="button secondary" type="submit">Terapkan</button>

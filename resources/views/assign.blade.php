@@ -1,5 +1,5 @@
 <x-layout title="Atur tim" section="Program">
-    <a class="back-link" href="{{ route('program', $program) }}">← Program {{ $program->code }}</a>
+    <a class="back-link" href="{{ route('program', $program) }}">← {{ $program->name }}</a>
     <div class="page-heading"><div><h1>Atur tim program</h1><p class="muted">{{ $program->name }}</p></div></div>
     <form class="panel form-panel form-stack" method="post" action="{{ route('program.assign', $program) }}">
         @csrf

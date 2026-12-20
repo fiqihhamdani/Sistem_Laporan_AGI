@@ -25,7 +25,7 @@ Untuk instalasi lokal yang baru, isi `AGI_DEMO_PASSWORD` di `.env` dengan kata s
 docker compose run --rm app php artisan migrate --seed
 ```
 
-Seeder membuat Program 30.30 dan 40.10 dengan total lima kegiatan, enam akun, serta contoh dokumen dan riwayat. Menjalankan seeder kembali menjaga akun, data, dan kata sandi yang sudah ada. Semua akun contoh menggunakan kata sandi yang diisi saat seeding pertama.
+Seeder membuat program Penguatan Organisasi Masyarakat Sipil dan Pengelolaan Sumber Daya Alam dengan total lima kegiatan, enam akun, serta contoh dokumen dan riwayat. Menjalankan seeder kembali menjaga akun, data, dan kata sandi yang sudah ada. Semua akun contoh menggunakan kata sandi yang diisi saat seeding pertama.
 
 | Email | Peran |
 | --- | --- |
@@ -36,7 +36,7 @@ Seeder membuat Program 30.30 dan 40.10 dengan total lima kegiatan, enam akun, se
 | `lead@akar.test` | Kepala Program Kerja |
 | `field@akar.test` | Staf Lapangan |
 
-Kepala Program Kerja dan Staf Lapangan contoh ditugaskan ke Program 30.30. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program, lalu sebagai Manager MEL.
+Kepala Program Kerja dan Staf Lapangan contoh ditugaskan ke program Penguatan Organisasi Masyarakat Sipil. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program, lalu sebagai Manager MEL.
 
 Untuk instalasi tanpa data contoh, buat akun Manager MEL pertama melalui perintah interaktif ini. Manager MEL dapat membuat akun lain dari menu **Pengguna**.
 
@@ -63,7 +63,8 @@ Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan
 
 ## Alur kerja
 
-- Manager Program membuat program dan kegiatan. Setiap kegiatan baru otomatis mendapat ToR, Berita Acara, dan PJUM pada tahap **Sebelum Kegiatan**, serta Absensi, Dokumentasi, dan Rencana Tindak Lanjut pada tahap **Sesudah Kegiatan**. Tim Keuangan memeriksa PJUM. Manager Program memeriksa dokumen bawaan lainnya dan dapat menambahkan persyaratan khusus. Daftar dan riwayat kegiatan yang sudah ada tetap berlaku.
+- Manager Program membuat program dengan nama dan deskripsi opsional. Kegiatan wajib memiliki kode unik dalam programnya dan dapat dicari lewat nama atau kode. Migrasi memberi kegiatan lama kode awal berbentuk `KEG-{id}` yang dapat diubah.
+- Setiap kegiatan baru otomatis mendapat ToR, Berita Acara, dan PJUM pada tahap **Sebelum Kegiatan**, serta Absensi, Dokumentasi, dan Rencana Tindak Lanjut pada tahap **Sesudah Kegiatan**. Tim Keuangan memeriksa PJUM. Manager Program memeriksa dokumen bawaan lainnya dan dapat menambahkan persyaratan khusus. Daftar dan riwayat kegiatan yang sudah ada tetap berlaku.
 - Manager Program dapat menghapus program dan kegiatan dari halaman detail. Setelah konfirmasi, penghapusan mencakup dokumen, lampiran, dan riwayat terkait. Penghapusan program juga menghapus kegiatan dan penugasannya. Akun pengguna tetap tersedia.
 - Dokumentasi menerima 1–3 foto JPG per pengajuan. Untuk revisi, unggah kembali seluruh foto untuk versi baru. Rencana Tindak Lanjut mengharuskan tingkat urgensi (Rendah, Sedang, Tinggi, atau Mendesak) dan menerima catatan opsional. Urgensi dan foto disimpan per versi.
 - Manager MEL dan Manager Program mengatur akses tim dari halaman program.

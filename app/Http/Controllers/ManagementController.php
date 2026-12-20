@@ -28,7 +28,6 @@ class ManagementController extends Controller
     {
         Gate::authorize('manage', Program::class);
         $fields = $request->validate([
-            'code' => ['required', 'string', 'max:32', Rule::unique('programs')->ignore($program?->id)],
             'name' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:5000'],
         ]);
@@ -50,7 +49,7 @@ class ManagementController extends Controller
         return view('confirm-deletion', [
             'title' => 'Hapus program',
             'name' => $program->name,
-            'context' => 'Program '.$program->code,
+            'context' => null,
             'consequence' => 'Program ini beserta '.$program->activities()->count().' kegiatan, dokumen, lampiran, riwayat persetujuan, dan penugasan tim di dalamnya akan dihapus permanen. Akun anggota tim tetap tersedia.',
             'returnUrl' => route('program', $program),
             'action' => route('program.destroy', $program),
@@ -103,14 +102,15 @@ class ManagementController extends Controller
     {
         Gate::authorize('manage', Program::class);
         abort_if($activity && $activity->program_id !== $program->id, 404);
-        $fields = $request->validate([
-            'name' => ['required', 'string', 'max:180'],
-            'location' => ['nullable', 'string', 'max:180'],
-            'scheduled_on' => ['nullable', 'date_format:Y-m-d'],
-            'deadline' => ['nullable', 'date_format:Y-m-d'],
-        ]);
-        $activity = DB::transaction(function () use ($program, $activity, $fields, $requirements) {
+        $activity = DB::transaction(function () use ($request, $program, $activity, $requirements) {
             $locked = Program::lockForUpdate()->findOrFail($program->id);
+            $fields = $request->validate([
+                'code' => ['required', 'string', 'max:32', Rule::unique('activities')->where('program_id', $locked->id)->ignore($activity?->id)],
+                'name' => ['required', 'string', 'max:180'],
+                'location' => ['nullable', 'string', 'max:180'],
+                'scheduled_on' => ['nullable', 'date_format:Y-m-d'],
+                'deadline' => ['nullable', 'date_format:Y-m-d'],
+            ]);
             if ($activity) {
                 $current = $locked->activities()->lockForUpdate()->findOrFail($activity->id);
                 $current->update($fields);
@@ -134,7 +134,7 @@ class ManagementController extends Controller
         return view('confirm-deletion', [
             'title' => 'Hapus kegiatan',
             'name' => $activity->name,
-            'context' => 'Program '.$activity->program->code.' · '.$activity->program->name,
+            'context' => $activity->code.' · '.$activity->program->name,
             'consequence' => 'Kegiatan ini beserta dokumen, lampiran, dan riwayat persetujuannya akan dihapus permanen. Program dan kegiatan lainnya tetap tersedia.',
             'returnUrl' => route('activity', $activity),
             'action' => route('activity.destroy', $activity),
@@ -160,7 +160,7 @@ class ManagementController extends Controller
         $search = trim($request->string('q')->limit(100)->toString());
         $roleInput = $request->query('peran');
         $role = is_string($roleInput) ? Role::tryFrom($roleInput) : null;
-        $programs = Program::orderBy('code')->get(['id', 'code']);
+        $programs = Program::orderBy('name')->orderBy('id')->get(['id', 'name']);
         $assignment = $programs->find($request->integer('program'));
         $users = User::with('programs')
             ->when($search !== '', fn ($query) => $query->where(fn ($name) => $name

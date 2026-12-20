@@ -7,7 +7,7 @@
     $scope = $visualization['selected'] ? ['program' => $visualization['selected']->id] : [];
     $colors = ['held' => '#a2474a', 'ready' => '#8e723d', 'running' => '#457f6a', 'reporting' => '#4c6c83', 'done' => '#52764c'];
     $statusChart = [
-        'labels' => $displayPrograms->pluck('code')->values(),
+        'labels' => $displayPrograms->pluck('name')->values(),
         'stacked' => true,
         'series' => collect($statusLabels)->map(fn ($label, $key) => [
             'label' => $label,
@@ -24,7 +24,7 @@
     <header class="section-heading monitoring-heading">
         <div>
             <h2 id="monitoring-title">Visualisasi progres</h2>
-            <p>{{ $visualization['selected'] ? 'Program '.$visualization['selected']->code : 'Semua program yang dapat Anda akses' }}</p>
+            <p>{{ $visualization['selected'] ? $visualization['selected']->name : 'Semua program yang dapat Anda akses' }}</p>
         </div>
         @if($showProgramFilter && $programs->count() > 1)
             <x-living.program-filter :$programs :selected-program="$visualization['selected']" fragment="visualisasi"
@@ -60,7 +60,7 @@
                         @foreach($displayPrograms as $program)
                             <li class="monitoring-program">
                                 <div class="chart-label">
-                                    <a class="text-link" href="{{ route('program', $program) }}"><span>Program {{ $program->code }} · {{ $program->name }}</span><x-icon name="arrow" :size="15" /></a>
+                                    <a class="text-link" href="{{ route('program', $program) }}"><span>{{ $program->name }}</span><x-icon name="arrow" :size="15" /></a>
                                     <strong>{{ $program->activities->count() }} kegiatan</strong>
                                 </div>
                                 @if($program->activities->isNotEmpty())

@@ -31,7 +31,7 @@ return [
     'uploaded' => 'Unggahan gagal. Periksa ukuran berkas dan coba lagi.',
     'attributes' => [
         'active' => 'status akun',
-        'code' => 'kode program',
+        'code' => 'kode kegiatan',
         'current_password' => 'kata sandi saat ini',
         'deadline' => 'tenggat',
         'decision' => 'keputusan',

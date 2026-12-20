@@ -1,7 +1,7 @@
 <x-layout :$title>
     <a class="back-link" href="{{ $returnUrl }}">← Kembali ke detail</a>
     <div class="page-heading entry-heading">
-        <div><h1>{{ $title }}</h1><p class="muted">{{ $context }}</p></div>
+        <div><h1>{{ $title }}</h1>@if($context)<p class="muted">{{ $context }}</p>@endif</div>
     </div>
     <form class="panel entry-form form-stack deletion-form" method="post" action="{{ $action }}">
         @csrf

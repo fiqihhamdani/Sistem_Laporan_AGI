@@ -21,7 +21,7 @@ class MonitoringController extends Controller
     public function dashboard(Request $request, MonitoringProgress $progress)
     {
         $user = $request->user();
-        $programOptions = Program::visibleTo($user)->orderBy('code')->get();
+        $programOptions = Program::visibleTo($user)->orderBy('name')->orderBy('id')->get();
         $selectedProgram = $this->selectedProgram($request, $programOptions);
         $programs = $selectedProgram ? $programOptions->where('id', $selectedProgram->id) : $programOptions;
         $programs->load('activities.stages.documents');
@@ -195,8 +195,8 @@ class MonitoringController extends Controller
     {
         $search = trim($request->string('q')->limit(100)->toString());
         $programs = Program::visibleTo($request->user())
-            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', "%$search%")->orWhere('code', 'like', "%$search%")))
-            ->withCount('activities')->orderBy('code')->paginate(15)->withQueryString();
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', "%$search%"))
+            ->withCount('activities')->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
 
         return view('programs', compact('programs', 'search'));
     }
@@ -204,7 +204,7 @@ class MonitoringController extends Controller
     public function activities(Request $request)
     {
         $search = trim($request->string('q')->limit(100)->toString());
-        $programs = Program::visibleTo($request->user())->orderBy('code')->get(['id', 'code', 'name']);
+        $programs = Program::visibleTo($request->user())->orderBy('name')->orderBy('id')->get(['id', 'name']);
         $selectedProgram = $this->selectedProgram($request, $programs);
         $status = $request->query('status');
         $status = is_string($status) && isset(Activity::STATUSES[$status]) ? $status : null;
@@ -216,7 +216,7 @@ class MonitoringController extends Controller
             ->when($pendingPhase, fn ($query) => $query->whereHas('stages', fn ($stage) => $stage
                 ->where('phase', $pendingPhase)
                 ->whereHas('documents', fn ($document) => $document->where('state', '!=', 'approved'))))
-            ->when($search !== '', fn ($query) => $query->where('name', 'like', "%$search%"))
+            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match->where('name', 'like', "%$search%")->orWhere('code', 'like', "%$search%")))
             ->with('program', 'stages.documents')->orderBy('scheduled_on')->orderBy('id')
             ->paginate(15)->withQueryString();
 

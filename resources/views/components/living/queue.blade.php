@@ -47,7 +47,7 @@
                                 @endif
                             </span></div>
                         </td>
-                        <td data-label="Kegiatan"><strong class="row-activity">{{ $activity->name }}</strong><small>Program {{ $program->code }} @if($queueOptions !== [] && $document) · {{ $stage->label() }} @endif</small></td>
+                        <td data-label="Kegiatan"><strong class="row-activity">{{ $activity->name }}</strong><small>{{ $activity->code }} · {{ $program->name }} @if($queueOptions !== [] && $document) · {{ $stage->label() }} @endif</small></td>
                         <td data-label="Penanggung jawab">{{ $owner }}</td>
                         <td data-label="Tenggat">{{ $deadline?->translatedFormat('d M Y') ?? '—' }}</td>
                         <td class="row-link">

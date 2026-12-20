@@ -7,11 +7,11 @@
         $canDecide = \App\Services\Workflow::canDecide($user, $stage);
     @endphp
     <div class="activity-context">
-        <a class="back-link" href="{{ route('program', $activity->program) }}">← Program {{ $activity->program->code }} <span>· {{ $activity->program->name }}</span></a>
+        <a class="back-link" href="{{ route('program', $activity->program) }}">← {{ $activity->program->name }}</a>
         <x-status :state="$status" :label="\App\Models\Activity::STATUSES[$status]" />
     </div>
     <div class="page-heading activity-heading" id="tindakan-kegiatan">
-        <h1>{{ $activity->name }}</h1>
+        <div><span class="code activity-code">{{ $activity->code }}</span><h1>{{ $activity->name }}</h1></div>
         <div class="actions">
             @can('manage', \App\Models\Program::class)
                 <a class="button secondary" href="{{ route('activity.edit', [$activity->program, $activity]) }}">Ubah kegiatan</a>

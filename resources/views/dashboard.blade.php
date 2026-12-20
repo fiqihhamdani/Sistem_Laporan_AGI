@@ -33,7 +33,7 @@
             <div>
                 <p class="eyebrow">{{ $role->label() }}</p>
                 <h1>{{ $heading }}</h1>
-                <p class="hero-scope">{{ $selectedProgram ? 'Program '.$selectedProgram->code.' · '.$selectedProgram->name : $programs->count().' program · '.array_sum($counts).' kegiatan' }}</p>
+                <p class="hero-scope">{{ $selectedProgram ? $selectedProgram->name : $programs->count().' program · '.array_sum($counts).' kegiatan' }}</p>
             </div>
             @if($role === \App\Enums\Role::Program)
                 <a class="hero-link" href="{{ $activityProgram ? route('activity.new', $activityProgram) : route('program.new') }}">
@@ -94,7 +94,7 @@
             @forelse($programs as $program)
                 <details class="program-panel" @if($loop->first) open @endif>
                     <summary>
-                        <span class="program-summary"><span class="code">Program {{ $program->code }}</span><strong>{{ $program->name }}</strong></span>
+                        <span class="program-summary"><strong>{{ $program->name }}</strong></span>
                         <span class="summary-meta">{{ $program->activities->count() }} kegiatan <x-icon name="down" :size="17" /></span>
                     </summary>
                     <div class="details-body">

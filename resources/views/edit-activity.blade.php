@@ -1,5 +1,5 @@
 <x-layout :title="$activity->exists ? 'Ubah kegiatan' : 'Kegiatan baru'" section="Kegiatan">
-    <a class="back-link" href="{{ route('program', $program) }}">← Program {{ $program->code }}</a>
+    <a class="back-link" href="{{ route('program', $program) }}">← Kembali ke program</a>
     <div class="page-heading entry-heading">
         <div><h1>{{ $activity->exists ? 'Ubah kegiatan' : 'Kegiatan baru' }}</h1><p class="muted">{{ $program->name }}</p></div>
     </div>
@@ -7,10 +7,17 @@
         <form class="panel entry-form form-stack" method="post" action="{{ $activity->exists ? route('activity.save', [$program, $activity]) : route('activity.create', $program) }}">
             @csrf
             <h2>Informasi kegiatan</h2>
-            <label>Nama kegiatan
-                <input name="name" value="{{ old('name', $activity->name) }}" required maxlength="180" @error('name') aria-invalid="true" aria-describedby="name-error" @enderror>
-                <x-field-error name="name" />
-            </label>
+            <div class="entry-fields">
+                <label>Kode kegiatan
+                    <input name="code" value="{{ old('code', $activity->code) }}" required maxlength="32" aria-describedby="code-help @error('code') code-error @enderror" @error('code') aria-invalid="true" @enderror>
+                    <small id="code-help" class="muted">Unik dalam program ini.</small>
+                    <x-field-error name="code" />
+                </label>
+                <label>Nama kegiatan
+                    <input name="name" value="{{ old('name', $activity->name) }}" required maxlength="180" @error('name') aria-invalid="true" aria-describedby="name-error" @enderror>
+                    <x-field-error name="name" />
+                </label>
+            </div>
             <label>Lokasi
                 <input name="location" value="{{ old('location', $activity->location) }}" maxlength="180" @error('location') aria-invalid="true" aria-describedby="location-error" @enderror>
                 <x-field-error name="location" />

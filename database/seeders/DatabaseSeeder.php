@@ -50,7 +50,7 @@ class DatabaseSeeder extends Seeder
         ]);
         if ($first->wasRecentlyCreated) {
             $first->users()->attach([$accounts['lead']->id, $accounts['field']->id]);
-            $training = $this->activity($first, 'Pelatihan Manajemen Organisasi', 'Kota Bengkulu', 12);
+            $training = $this->activity($first, 'LAT-01', 'Pelatihan Manajemen Organisasi', 'Kota Bengkulu', 12);
             $before = $training->stage('before');
             $this->document($before, 'Kerangka Acuan Kegiatan', 'program', 'pending', $accounts);
             $this->document($before, 'Rencana Anggaran Biaya', 'finance', 'revision', $accounts);
@@ -58,25 +58,25 @@ class DatabaseSeeder extends Seeder
             $this->document($training->stage('after'), 'Laporan Kegiatan', 'program', 'missing', $accounts);
             $this->document($training->stage('after'), 'Bukti Pengeluaran', 'finance', 'missing', $accounts);
 
-            $evaluation = $this->activity($first, 'Pertemuan Evaluasi', 'Kabupaten Rejang Lebong', 18);
+            $evaluation = $this->activity($first, 'EVL-01', 'Pertemuan Evaluasi', 'Kabupaten Rejang Lebong', 18);
             $this->document($evaluation->stage('before'), 'Rencana Evaluasi', 'program', 'approved', $accounts);
             $this->finalize($evaluation->stage('before'), $accounts);
             $this->document($evaluation->stage('after'), 'Notulensi Evaluasi', 'program', 'missing', $accounts);
 
-            $coordination = $this->activity($first, 'Koordinasi Tim Program', 'Kota Bengkulu', 22);
+            $coordination = $this->activity($first, 'KOR-01', 'Koordinasi Tim Program', 'Kota Bengkulu', 22);
             $this->document($coordination->stage('before'), 'Rencana Koordinasi', 'program', 'approved', $accounts);
             $this->document($coordination->stage('before'), 'Rencana Biaya Pertemuan', 'finance', 'approved', $accounts);
             $coordination->stage('before')->decisions()->create(Workflow::actor($accounts['program']) + ['decision' => 'approve']);
             $coordination->stage('before')->update(['state' => 'mel']);
         }
         if ($second->wasRecentlyCreated) {
-            $visit = $this->activity($second, 'Kunjungan Lapangan Hutan Desa', 'Kabupaten Lebong', 8);
+            $visit = $this->activity($second, 'KUN-01', 'Kunjungan Lapangan Hutan Desa', 'Kabupaten Lebong', 8);
             $this->document($visit->stage('before'), 'Rencana Kunjungan', 'program', 'approved', $accounts);
             $this->finalize($visit->stage('before'), $accounts);
             $visit->update(['started_at' => now()]);
             $this->document($visit->stage('after'), 'Laporan Kunjungan', 'program', 'missing', $accounts);
 
-            $workshop = $this->activity($second, 'Lokakarya Pemetaan Partisipatif', 'Kabupaten Lebong', -7);
+            $workshop = $this->activity($second, 'PETA-01', 'Lokakarya Pemetaan Partisipatif', 'Kabupaten Lebong', -7);
             $workshop->stage('before')->update(['no_documents' => true]);
             $this->finalize($workshop->stage('before'), $accounts);
             $workshop->update(['started_at' => now()->subDays(7), 'ended_at' => now()->subDays(6)]);
@@ -85,10 +85,10 @@ class DatabaseSeeder extends Seeder
         }
     }
 
-    private function activity(Program $program, string $name, string $location, int $offset)
+    private function activity(Program $program, string $code, string $name, string $location, int $offset)
     {
         $activity = $program->activities()->create([
-            'name' => $name, 'location' => $location,
+            'code' => $code, 'name' => $name, 'location' => $location,
             'scheduled_on' => today()->addDays($offset), 'deadline' => today()->addDays($offset - 2),
         ]);
         $activity->stages()->createMany([['phase' => 'before'], ['phase' => 'after']]);

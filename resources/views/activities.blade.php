@@ -2,11 +2,11 @@
     <div class="page-heading"><div><h1>Kegiatan</h1><p class="muted">Jadwal, kelengkapan dokumen, dan status persetujuan.</p></div></div>
     <div class="list-toolbar">
         <form class="activity-filters" method="get">
-            <label><span class="sr-only">Cari kegiatan</span><input name="q" type="search" value="{{ $search }}" placeholder="Cari nama kegiatan"></label>
+            <label><span class="sr-only">Cari kegiatan</span><input name="q" type="search" value="{{ $search }}" placeholder="Cari nama atau kode kegiatan"></label>
             <label><span class="sr-only">Program</span><select name="program">
                 <option value="">Semua program</option>
                 @foreach($programs as $program)
-                    <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->code }} · {{ $program->name }}</option>
+                    <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->name }}</option>
                 @endforeach
             </select></label>
             <label><span class="sr-only">Status kegiatan</span><select name="status">

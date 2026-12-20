@@ -63,6 +63,7 @@ strong { font-weight: 680; }
     font-size: var(--type-meta); font-weight: 700; letter-spacing: .07em; line-height: var(--leading-label); text-transform: uppercase;
 }
 .code { color: var(--red); }
+.activity-code { text-transform: none; overflow-wrap: anywhere; }
 .shell { min-height: 100vh; display: grid; grid-template-columns: 214px minmax(0, 1fr); }
 .sidebar { height: 100dvh; position: sticky; align-self: start; top: 0; z-index: 4;
     display: flex; flex-direction: column; padding: 1.25rem .95rem .8rem;

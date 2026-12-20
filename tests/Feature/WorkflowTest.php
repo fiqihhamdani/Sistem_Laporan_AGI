@@ -220,7 +220,7 @@ class WorkflowTest extends TestCase
         $otherProgram->users()->detach($this->field);
         foreach ([$this->field, $this->lead] as $user) {
             $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertDontSee('Sumber Daya Alam');
-            $this->get(route('programs', ['q' => '40.10']))->assertOk()->assertDontSee('Sumber Daya Alam');
+            $this->get(route('programs', ['q' => 'Sumber Daya Alam']))->assertOk()->assertSee('Tidak ada program yang ditemukan.');
             $this->get(route('activities', ['q' => 'Hutan']))->assertOk()->assertDontSee('Kunjungan Hutan Desa');
             $this->get(route('program', $otherProgram))->assertNotFound();
             $this->get(route('activity', $otherActivity))->assertNotFound();
@@ -233,10 +233,11 @@ class WorkflowTest extends TestCase
 
     public function test_management_account_settings_and_team_permissions(): void
     {
-        $this->actingAs($this->field)->post(route('program.create'), ['code' => 'X', 'name' => 'X'])->assertForbidden();
-        $this->actingAs($this->manager)->post(route('program.create'), ['code' => '20.10', 'name' => 'Program Baru'])->assertSessionHasNoErrors();
-        $program = Program::where('code', '20.10')->firstOrFail();
-        $this->post(route('activity.create', $program), ['name' => 'Pelatihan Baru'])->assertSessionHasNoErrors();
+        $this->actingAs($this->field)->post(route('program.create'), ['name' => 'X'])->assertForbidden();
+        $this->actingAs($this->manager)->post(route('program.create'), ['name' => 'Program Baru'])->assertSessionHasNoErrors();
+        $program = Program::where('name', 'Program Baru')->firstOrFail();
+        $this->assertNull($program->code);
+        $this->post(route('activity.create', $program), ['code' => 'LAT-01', 'name' => 'Pelatihan Baru'])->assertSessionHasNoErrors();
         $new = $program->activities()->firstOrFail();
         $this->assertCount(2, $new->stages);
         $this->post(route('stage.requirement', $new->stage('before')), ['name' => 'RAB', 'kind' => 'finance'])
@@ -270,7 +271,7 @@ class WorkflowTest extends TestCase
         $this->review($this->manager, $pjum)->assertForbidden();
         $this->review($this->finance, $pjum)->assertSessionHasNoErrors();
 
-        $this->actingAs($this->manager)->post(route('activity.save', [$this->program, $activity]), ['name' => 'Nama Baru'])
+        $this->actingAs($this->manager)->post(route('activity.save', [$this->program, $activity]), ['code' => $activity->code, 'name' => 'Nama Baru'])
             ->assertSessionHasNoErrors();
         $this->assertSame(3, $activity->stage('before')->documents()->count());
         $this->assertSame(0, $this->activity->stage('before')->documents()->count());
@@ -531,10 +532,32 @@ class WorkflowTest extends TestCase
         Storage::disk('local')->assertMissing($shared['path']);
     }
 
+    public function test_activity_codes_are_required_editable_and_scoped_to_the_program(): void
+    {
+        $this->actingAs($this->manager)->get(route('program.new'))->assertOk()->assertDontSee('Kode program');
+        $this->post(route('program.save', $this->program), ['name' => 'Program Organisasi Baru'])->assertSessionHasNoErrors();
+        $this->assertSame('30.30', $this->program->refresh()->code);
+
+        $create = route('activity.create', $this->program);
+        $this->post($create, ['name' => 'Pelatihan Hutan'])->assertSessionHasErrors('code');
+        $this->post($create, ['name' => 'Pelatihan Hutan', 'code' => 'HUT-01'])->assertSessionHasNoErrors();
+        $this->post($create, ['name' => 'Kegiatan Duplikat', 'code' => 'HUT-01'])->assertSessionHasErrors('code');
+
+        $activity = $this->program->activities()->where('code', 'HUT-01')->firstOrFail();
+        $this->post(route('activity.save', [$this->program, $activity]), ['name' => $activity->name, 'code' => 'HUT-02'])
+            ->assertRedirect(route('activity', $activity));
+        $this->get(route('activity', $activity))->assertOk()->assertSee('HUT-02')->assertDontSee('30.30');
+
+        $other = Program::create(['name' => 'Program Pesisir']);
+        $this->post(route('activity.create', $other), ['name' => 'Observasi Pesisir', 'code' => 'HUT-02'])->assertSessionHasNoErrors();
+        $this->actingAs($this->field)->get(route('activities', ['q' => 'HUT-02']))
+            ->assertOk()->assertSee('Pelatihan Hutan')->assertDontSee('Observasi Pesisir');
+    }
+
     private function createActivityWithDefaults(): Activity
     {
         $this->actingAs($this->manager)
-            ->post(route('activity.create', $this->program), ['name' => 'Kegiatan dengan Dokumen Bawaan'])
+            ->post(route('activity.create', $this->program), ['code' => 'BAWAAN-01', 'name' => 'Kegiatan dengan Dokumen Bawaan'])
             ->assertSessionHasNoErrors();
 
         return $this->program->activities()->where('name', 'Kegiatan dengan Dokumen Bawaan')->firstOrFail();
@@ -552,7 +575,10 @@ class WorkflowTest extends TestCase
 
     private function activity(Program $program, string $name): Activity
     {
-        $activity = $program->activities()->create(['name' => $name]);
+        $activity = $program->activities()->create([
+            'code' => 'UJI-'.($program->activities()->count() + 1),
+            'name' => $name,
+        ]);
         $activity->stages()->createMany([['phase' => 'before'], ['phase' => 'after']]);
 
         return $activity;

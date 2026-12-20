@@ -198,19 +198,15 @@ const programDraft = document.querySelector('[data-program-draft]');
 const programPreview = document.querySelector('[data-program-preview]');
 if (programDraft && programPreview) {
     const count = programDraft.querySelector('[data-description-count]');
-    const codePreview = programPreview.querySelector('[data-program-code]');
     const namePreview = programPreview.querySelector('[data-program-name]');
     const descriptionPreview = programPreview.querySelector('[data-program-description]');
 
     function updatePreview() {
-        const code = programDraft.elements.code.value.trim();
         const name = programDraft.elements.name.value.trim();
         const description = programDraft.elements.description.value;
         count.hidden = false;
         count.textContent = description.length + ' / 5000';
-        programPreview.hidden = !code && !name;
-        codePreview.hidden = !code;
-        codePreview.textContent = code;
+        programPreview.hidden = !name && !description.trim();
         namePreview.textContent = name || 'Nama program';
         descriptionPreview.hidden = !description.trim();
         descriptionPreview.textContent = description.trim();

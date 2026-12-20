@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Activity extends Model
 {
-    protected $fillable = ['name', 'location', 'scheduled_on', 'deadline', 'started_at', 'ended_at'];
+    protected $fillable = ['code', 'name', 'location', 'scheduled_on', 'deadline', 'started_at', 'ended_at'];
 
     protected $casts = ['scheduled_on' => 'date', 'deadline' => 'date', 'started_at' => 'datetime', 'ended_at' => 'datetime'];
 

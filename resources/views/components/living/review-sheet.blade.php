@@ -2,7 +2,7 @@
 
 <template data-review-sheet
     data-title="{{ $document->name }}"
-    data-context="{{ $activity->name }} · Program {{ $program->code }} · {{ $stage->label() }}">
+    data-context="{{ $activity->code }} · {{ $activity->name }} · {{ $program->name }} · {{ $stage->label() }}">
     <dl class="sheet-facts">
         <div><dt>Versi</dt><dd>{{ $version->number }}</dd></div>
         <div><dt>Pengirim</dt><dd>{{ $version->submitter_name }}</dd></div>

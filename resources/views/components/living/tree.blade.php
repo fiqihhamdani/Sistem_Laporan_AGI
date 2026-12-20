@@ -18,18 +18,18 @@
     @forelse($programs as $program)
         <details class="tree-program" data-tree>
             <summary>
-                <span><strong>{{ $program->code }}</strong> {{ $program->name }}</span>
+                <span><strong>{{ $program->name }}</strong></span>
                 <span>{{ $program->activities->count() }} kegiatan <x-icon name="down" :size="16" /></span>
             </summary>
             <div class="tree-graphic" data-tree-graphic hidden aria-hidden="true"></div>
             <div class="tree-content">
-                <a class="text-link" href="{{ route('program', $program) }}" data-tree-root>Buka program {{ $program->code }} <x-icon name="arrow" :size="15" /></a>
+                <a class="text-link" href="{{ route('program', $program) }}" data-tree-root>Buka program <x-icon name="arrow" :size="15" /></a>
                 <ul class="tree-list" data-tree-list>
                     @forelse($program->activities as $activity)
                         @php $activityStatus = $activity->status(); @endphp
-                        <li data-kind="branch" data-label="{{ $activity->name }}" data-note="{{ \App\Models\Activity::STATUSES[$activityStatus] }}">
+                        <li data-kind="branch" data-label="{{ $activity->code }} · {{ $activity->name }}" data-note="{{ \App\Models\Activity::STATUSES[$activityStatus] }}">
                             <details>
-                                <summary><span>{{ $activity->name }}</span><x-status :state="$activityStatus" :label="\App\Models\Activity::STATUSES[$activityStatus]" /></summary>
+                                <summary><span>{{ $activity->code }} · {{ $activity->name }}</span><x-status :state="$activityStatus" :label="\App\Models\Activity::STATUSES[$activityStatus]" /></summary>
                                 <a class="text-link" href="{{ route('activity', $activity) }}">Buka kegiatan <x-icon name="arrow" :size="15" /></a>
                                 <ul>
                                     @foreach($activity->stages->sortBy(fn ($stage) => $stage->phase === 'before' ? 0 : 1) as $stage)
