@@ -85,9 +85,13 @@ class MonitoringController extends Controller
                     }
                     foreach ($stage->documents as $doc) {
                         $assignedWork = $user->role->isAssignedTeam() && in_array($doc->state, ['missing', 'revision'], true);
-                        $reviewWork = $user->role === $doc->reviewer() && $doc->state === 'pending';
+                        $reviewWork = $doc->state === 'pending' && $user->can('approve', $doc);
                         if ($assignedWork || $reviewWork || ($monitorAll && $doc->state !== 'approved')) {
-                            $owner = $doc->state === 'pending' ? $doc->reviewer()->label() : 'Tim program';
+                            $owner = match (true) {
+                                $doc->state !== 'pending' => 'Tim program',
+                                $doc->reviewer() === Role::Program => 'Manager Program / MEL',
+                                default => $doc->reviewer()->label(),
+                            };
                             $tasks[] = [$program, $activity, $stage, $doc->name, $owner, $doc->deadline ?? $activity->deadline, $doc];
                         }
                     }
@@ -97,6 +101,34 @@ class MonitoringController extends Controller
         }
         usort($tasks, fn (array $a, array $b) => ($a[5]?->timestamp ?? PHP_INT_MAX) <=> ($b[5]?->timestamp ?? PHP_INT_MAX));
         $tasks = collect($tasks);
+        $queueFilter = 'all';
+        $queueOptions = match (true) {
+            $role === Role::Mel => [
+                'before' => 'Dokumen sebelum', 'after' => 'Dokumen sesudah', 'decision' => 'Persetujuan tahap',
+            ],
+            $role->isAssignedTeam() => [
+                'missing' => 'Belum diunggah', 'revision' => 'Perlu revisi', 'decision' => 'Perbaikan tahap',
+            ],
+            default => [],
+        };
+        $queueCounts = ['all' => $tasks->count()];
+        if ($queueOptions !== []) {
+            $groups = $tasks->groupBy(fn ($task) => match (true) {
+                $task[6] === null => 'decision',
+                $role === Role::Mel => $task[2]->phase,
+                default => $task[6]->state,
+            });
+            foreach ($queueOptions as $key => $label) {
+                $queueCounts[$key] = $groups->get($key)?->count() ?? 0;
+            }
+            $requestedFilter = $request->query('antrean');
+            if (is_string($requestedFilter) && isset($queueOptions[$requestedFilter])) {
+                $queueFilter = $requestedFilter;
+                $tasks = $groups->get($queueFilter, collect());
+            }
+            $queueOptions = ['all' => 'Semua'] + $queueOptions;
+        }
+
         $page = max(1, $request->integer('halaman', 1));
         $queue = new LengthAwarePaginator(
             $tasks->forPage($page, 6)->values(), $tasks->count(), 6, $page,
@@ -141,7 +173,7 @@ class MonitoringController extends Controller
         }
 
         return view('dashboard', compact(
-            'role', 'programs', 'programOptions', 'selectedProgram', 'counts', 'queue', 'visualization',
+            'role', 'programs', 'programOptions', 'selectedProgram', 'counts', 'queue', 'visualization', 'queueOptions', 'queueCounts', 'queueFilter',
             'financeCounts', 'financeState', 'financeQueue', 'urgencyCounts', 'urgency', 'followUps', 'tracksUrgency', 'agenda',
         ));
     }

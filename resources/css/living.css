@@ -109,7 +109,7 @@
 .living-hero .eyebrow { color: #dce6c9; }
 .living-hero h1 { margin-top: .22rem; font-size: clamp(2.25rem, 4.45vw, 4.15rem); overflow-wrap: anywhere; }
 .hero-scope { margin-top: .35rem; font-size: .83rem; color: #e6edd9; }
-.hero-link, .monitoring-callout a {
+.hero-link {
     display: inline-flex;
     align-items: center;
     gap: .4rem;
@@ -117,7 +117,7 @@
     font-size: .82rem;
     font-weight: 700;
 }
-.hero-link:hover, .monitoring-callout a:hover { text-decoration: underline; }
+.hero-link:hover { text-decoration: underline; }
 .living-hero :focus-visible { outline-color: #f3deb3; }
 
 .living-dashboard .living-metrics {
@@ -135,17 +135,7 @@
 .work-queue .section-heading { align-items: center; }
 .work-queue .task-table th, .work-queue .task-table td { padding-inline: .55rem; }
 .work-queue .task-table td { overflow-wrap: anywhere; }
-.monitoring-callout {
-    padding: clamp(.8rem, 2vw, 1.3rem);
-    border-top: 3px solid var(--canopy);
-    background: #e5eadd;
-    color: var(--deep-forest);
-}
-.role-bento .monitoring-callout h2, .agenda-panel h2, .urgency-panel h2 { font-size: 1.65rem; }
-.monitoring-callout p { margin: .35rem 0 .4rem; font-size: .91rem; }
-.monitoring-callout p strong { display: inline-block; font: 610 3.3rem/.92 var(--serif); }
-.monitoring-callout span { display: block; font-size: .82rem; }
-.monitoring-callout a { margin-top: .28rem; color: #294e3e; }
+.agenda-panel h2, .urgency-panel h2 { font-size: 1.65rem; }
 
 .agenda-panel, .urgency-panel {
     padding: .88rem;

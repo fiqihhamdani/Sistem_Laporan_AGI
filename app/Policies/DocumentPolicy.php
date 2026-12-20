@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\Role;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -24,5 +25,11 @@ class DocumentPolicy
     public function review(User $user, Document $document): bool
     {
         return $user->role === $document->reviewer();
+    }
+
+    public function approve(User $user, Document $document): bool
+    {
+        return $this->review($user, $document)
+            || ($user->role === Role::Mel && $document->reviewer() === Role::Program);
     }
 }

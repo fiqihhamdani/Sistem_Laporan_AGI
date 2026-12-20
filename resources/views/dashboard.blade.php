@@ -3,14 +3,15 @@
         $heading = match ($role) {
             \App\Enums\Role::Director => 'Gambaran program',
             \App\Enums\Role::Program => 'Pengelolaan program',
-            \App\Enums\Role::Mel => 'Evaluasi dan tindak lanjut',
+            \App\Enums\Role::Mel => 'Pemeriksaan dan persetujuan',
             \App\Enums\Role::Finance => 'Verifikasi keuangan',
             \App\Enums\Role::Lead => 'Program kerja saya',
             \App\Enums\Role::Field => 'Agenda lapangan',
         };
+        $chartFirst = in_array($role, [\App\Enums\Role::Director, \App\Enums\Role::Program], true);
         $queueTitle = match ($role) {
             \App\Enums\Role::Program => 'Antrean persetujuan',
-            \App\Enums\Role::Mel => 'Perlu dievaluasi',
+            \App\Enums\Role::Mel => 'Antrean pemeriksaan',
             \App\Enums\Role::Lead, \App\Enums\Role::Field => 'Dokumen dan revisi tim',
             default => 'Perlu ditindaklanjuti',
         };
@@ -18,7 +19,7 @@
         $scope = $selectedProgram ? ['program' => $selectedProgram->id] : [];
     @endphp
     <div class="living-dashboard" data-role="{{ $role->value }}">
-        <header class="living-hero">
+        <header @class(['living-hero', 'dashboard-bar' => $chartFirst])>
             <svg class="topography" viewBox="0 0 480 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
                 <g fill="none" stroke="currentColor">
                     @for($line = 0; $line < 9; $line++)
@@ -41,44 +42,48 @@
         </header>
 
         @if($role === \App\Enums\Role::Finance)
-            <x-living.finance :queue="$financeQueue" :counts="$financeCounts" :state="$financeState" :$scope />
+            <x-living.finance :queue="$financeQueue" :counts="$financeCounts" :state="$financeState" :$scope :programs="$programOptions" :$selectedProgram />
         @else
-            <dl class="metrics living-metrics" aria-label="Ringkasan kegiatan">
-                @foreach(\App\Models\Activity::STATUSES as $key => $label)
-                    <div class="metric"><dt><i class="signal signal-{{ $key }}" aria-hidden="true"></i>{{ $label }}</dt>
-                        <dd><a href="{{ route('activities', $scope + ['status' => $key]) }}" aria-label="{{ $counts[$key] }} kegiatan {{ $label }}" data-kpi>{{ $counts[$key] }}</a></dd>
-                    </div>
-                @endforeach
-            </dl>
-            <div @class(['role-bento', 'agenda-first' => $role === \App\Enums\Role::Field])>
+            @if($role !== \App\Enums\Role::Mel)
+                <dl class="metrics living-metrics" aria-label="Ringkasan kegiatan">
+                    @foreach(\App\Models\Activity::STATUSES as $key => $label)
+                        <div class="metric"><dt><i class="signal signal-{{ $key }}" aria-hidden="true"></i>{{ $label }}</dt>
+                            <dd><a href="{{ route('activities', $scope + ['status' => $key]) }}" aria-label="{{ $counts[$key] }} kegiatan {{ $label }}" data-kpi>{{ $counts[$key] }}</a></dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @endif
+
+            @if($chartFirst)
+                <x-monitoring-charts :$visualization :programs="$programOptions" />
+            @endif
+
+            <div @class([
+                'role-bento',
+                'agenda-first' => $role === \App\Enums\Role::Field,
+                'workbench-bento' => $chartFirst || $role === \App\Enums\Role::Mel,
+                'full-queue' => $role === \App\Enums\Role::Director,
+            ])>
                 @if($agenda && $role === \App\Enums\Role::Field)
                     <x-living.agenda :$agenda :$scope />
                 @endif
-                <x-living.queue :$queue :$queueTitle />
+                <x-living.queue :$queue :$queueTitle :$queueOptions :$queueCounts :$queueFilter :$scope />
                 @if($agenda && $role !== \App\Enums\Role::Field)
                     <x-living.agenda :$agenda :$scope />
                 @elseif($role === \App\Enums\Role::Mel)
                     <x-living.urgency :counts="$urgencyCounts" :selected="$urgency" :items="$followUps" :$scope />
-                @elseif($role === \App\Enums\Role::Director)
-                    <aside class="monitoring-callout" aria-labelledby="portfolio-title">
-                        <h2 id="portfolio-title">Kegiatan selesai</h2>
-                        <p><strong data-kpi>{{ $counts['done'] }}</strong> dari {{ array_sum($counts) }} kegiatan</p>
-                        <span>Persetujuan akhir sesudah kegiatan telah selesai.</span>
-                        <a href="#visualisasi">Lihat visualisasi progres <x-icon name="arrow" :size="16" /></a>
-                    </aside>
                 @endif
             </div>
         @endif
 
-        @if($visualization !== null)
+        @if($visualization !== null && !$chartFirst)
             <x-monitoring-charts :$visualization :programs="$programOptions" />
         @endif
         @if($tracksUrgency && $role !== \App\Enums\Role::Mel)
             <div class="section"><x-living.urgency :counts="$urgencyCounts" :selected="$urgency" :items="$followUps" :$scope /></div>
         @endif
-        @if($visualization !== null)<x-living.tree :$programs />@endif
 
-        <section class="section">
+        <section class="section" id="progres-kegiatan">
             <div class="section-heading"><h2>Progres per program</h2><a class="text-link" href="{{ route('programs') }}">Daftar program <x-icon name="arrow" :size="16" /></a></div>
             <div class="program-ledger">
             @forelse($programs as $program)
@@ -102,5 +107,6 @@
             @endforelse
             </div>
         </section>
+        @if($visualization !== null)<x-living.tree :$programs />@endif
     </div>
 </x-layout>

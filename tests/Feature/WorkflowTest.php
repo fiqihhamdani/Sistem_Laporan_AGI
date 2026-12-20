@@ -83,6 +83,47 @@ class WorkflowTest extends TestCase
         $this->assertDatabaseCount('stage_decisions', 0);
     }
 
+    public function test_mel_can_approve_program_documents_in_both_phases_without_bypassing_stage_approval(): void
+    {
+        $before = $this->activity->stage('before');
+        $beforeDoc = $before->documents()->create(['name' => 'Dokumen persiapan', 'kind' => 'program']);
+        $financeDoc = $before->documents()->create(['name' => 'PJUM', 'kind' => 'finance']);
+        $after = $this->activity->stage('after');
+        $afterDoc = $after->documents()->create(['name' => 'Dokumen hasil', 'kind' => 'program']);
+
+        $this->upload($this->field, $beforeDoc)->assertSessionHasNoErrors();
+        $this->upload($this->field, $financeDoc)->assertSessionHasNoErrors();
+        $this->actingAs($this->mel)->get(route('dashboard', ['antrean' => 'before']))->assertOk()
+            ->assertViewHas('queue', fn ($queue) => $queue->total() === 1)
+            ->assertSee('Periksa Dokumen persiapan')->assertDontSee('Periksa PJUM');
+        $this->review($this->mel, $financeDoc)->assertForbidden();
+        $this->review($this->mel, $beforeDoc, 'return', 'Perbaiki dokumen.')->assertForbidden();
+        $this->review($this->mel, $beforeDoc)->assertSessionHasNoErrors();
+        $this->review($this->manager, $beforeDoc)->assertSessionHasErrors('workflow');
+        $this->assertSame(Role::Mel, $beforeDoc->versions()->first()->review->actor_role);
+        $this->review($this->finance, $financeDoc)->assertSessionHasNoErrors();
+
+        $this->decide($this->mel, $before)->assertSessionHasErrors('workflow');
+        $this->decide($this->manager, $before)->assertSessionHasNoErrors();
+        $this->actingAs($this->mel)->get(route('dashboard', ['antrean' => 'decision']))->assertOk()
+            ->assertViewHas('queue', fn ($queue) => $queue->total() === 1);
+        $this->decide($this->mel, $before)->assertSessionHasNoErrors();
+        $this->actingAs($this->field)->post(route('activity.lifecycle', [$this->activity, 'start']))->assertSessionHasNoErrors();
+        $this->post(route('activity.lifecycle', [$this->activity, 'end']))->assertSessionHasNoErrors();
+
+        $this->upload($this->field, $afterDoc)->assertSessionHasNoErrors();
+        $this->actingAs($this->mel)->get(route('dashboard', ['antrean' => 'after']))->assertOk()
+            ->assertViewHas('queue', fn ($queue) => $queue->total() === 1)
+            ->assertSee('Periksa Dokumen hasil');
+        $this->review($this->mel, $afterDoc)->assertSessionHasNoErrors();
+        $this->assertSame(Role::Mel, $afterDoc->versions()->first()->review->actor_role);
+        $this->decide($this->mel, $after)->assertSessionHasErrors('workflow');
+        $this->decide($this->manager, $after)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $after)->assertSessionHasNoErrors();
+        $this->assertSame('done', $this->activity->fresh()->status());
+        $this->assertDatabaseCount('document_reviews', 3);
+    }
+
     public function test_full_lifecycle_requires_each_final_approval_even_at_full_progress(): void
     {
         $before = $this->activity->stage('before');

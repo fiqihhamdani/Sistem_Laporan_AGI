@@ -1,9 +1,19 @@
-@props(['queue', 'queueTitle'])
+@props(['queue', 'queueTitle', 'queueOptions' => [], 'queueCounts' => [], 'queueFilter' => 'all', 'scope' => []])
 <section class="work-queue" id="tindak-lanjut">
     <div class="section-heading">
         <h2>{{ $queueTitle }}</h2>
         <span class="total-label">{{ $queue->total() }} tindak lanjut</span>
     </div>
+    @if($queueOptions !== [])
+        <nav class="review-filters" aria-label="Filter antrean">
+            @foreach($queueOptions as $filter => $label)
+                <a href="{{ route('dashboard', $scope + ($filter === 'all' ? [] : ['antrean' => $filter])) }}#tindak-lanjut"
+                    @if($queueFilter === $filter) aria-current="true" @endif>
+                    <span>{{ $label }}</span><strong>{{ $queueCounts[$filter] }}</strong>
+                </a>
+            @endforeach
+        </nav>
+    @endif
     <div class="table-wrap task-surface">
         <table class="task-table">
             <thead><tr><th scope="col">Tindak lanjut</th><th scope="col">Program &amp; kegiatan</th><th scope="col">Penanggung jawab</th><th scope="col">Tenggat</th><th scope="col">Tindakan</th></tr></thead>
@@ -29,13 +39,13 @@
                                 @endif
                             </span></div>
                         </td>
-                        <td data-label="Kegiatan"><strong class="row-activity">{{ $activity->name }}</strong><small>Program {{ $program->code }}</small></td>
+                        <td data-label="Kegiatan"><strong class="row-activity">{{ $activity->name }}</strong><small>Program {{ $program->code }} @if($queueOptions !== [] && $document) · {{ $stage->label() }} @endif</small></td>
                         <td data-label="Penanggung jawab">{{ $owner }}</td>
                         <td data-label="Tenggat">{{ $deadline?->translatedFormat('d M Y') ?? '—' }}</td>
                         <td class="row-link"><a href="{{ route('activity', ['activity' => $activity, 'tahap' => $stage->phase]) }}{{ $document ? '#dokumen-'.$document->id : '#alur' }}" class="text-link row-action" aria-label="{{ $action }} {{ $title }} pada {{ $activity->name }}">{{ $action }} <x-icon name="arrow" :size="15" /></a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="empty">Tidak ada tindak lanjut untuk peran Anda saat ini.</td></tr>
+                    <tr><td colspan="5" class="empty">{{ $queueFilter !== 'all' ? 'Tidak ada pekerjaan untuk filter ini.' : 'Tidak ada tindak lanjut untuk peran Anda saat ini.' }}</td></tr>
                 @endforelse
             </tbody>
         </table>

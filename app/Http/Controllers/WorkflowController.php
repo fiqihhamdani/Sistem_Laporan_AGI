@@ -163,17 +163,24 @@ class WorkflowController extends Controller
     public function review(Request $request, Document $document)
     {
         Gate::authorize('view', $document);
-        Gate::authorize('review', $document);
+        Gate::authorize('approve', $document);
         $fields = $request->validate([
             'version_id' => ['required', 'integer'],
             'decision' => ['required', Rule::in(['approve', 'return'])],
             'note' => ['nullable', 'required_if:decision,return', 'string', 'max:3000'],
         ]);
+        if ($fields['decision'] === 'return') {
+            Gate::authorize('review', $document);
+        }
+
         $this->workflow->change($document->stage->activity, function (Activity $activity) use ($document, $request, $fields) {
             $stage = $activity->stages()->findOrFail($document->stage_id);
+            $stage->setRelation('activity', $activity);
             $doc = $stage->documents()->findOrFail($document->id);
             $latest = $doc->versions()->first();
-            Workflow::require($doc->state === 'pending' && $latest?->id === (int) $fields['version_id'], 'Versi ini sudah berubah atau telah diperiksa.');
+            Workflow::require($stage->isActive() && $stage->state !== 'approved'
+                && $doc->state === 'pending' && $latest?->id === (int) $fields['version_id'],
+                'Versi ini sudah berubah, telah diperiksa, atau tahapnya tidak terbuka.');
             $latest->review()->create(Workflow::actor($request->user()) + [
                 'decision' => $fields['decision'],
                 'note' => $fields['note'] ?? null,

@@ -1,4 +1,4 @@
-@props(['queue', 'counts', 'state', 'scope'])
+@props(['queue', 'counts', 'state', 'scope', 'programs', 'selectedProgram'])
 
 <section class="finance-work" id="tindak-lanjut" aria-labelledby="finance-title">
     <nav class="finance-tabs" aria-label="Status dokumen keuangan">
@@ -12,6 +12,19 @@
         <h2 id="finance-title">Antrean dokumen keuangan</h2>
         <span class="total-label">{{ $queue->total() }} dokumen</span>
     </div>
+    @if($programs->count() > 1)
+        <form class="monitoring-filter finance-filter" method="get" action="{{ route('dashboard') }}#tindak-lanjut">
+            <input type="hidden" name="keuangan" value="{{ $state }}">
+            <label for="finance-program" class="sr-only">Program untuk antrean keuangan</label>
+            <select name="program" id="finance-program">
+                <option value="">Semua program</option>
+                @foreach($programs as $program)
+                    <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->code }} · {{ $program->name }}</option>
+                @endforeach
+            </select>
+            <button class="button secondary" type="submit">Terapkan</button>
+        </form>
+    @endif
     <div class="table-wrap task-surface">
         <table class="task-table">
             <thead><tr><th scope="col">Dokumen</th><th scope="col">Kegiatan</th><th scope="col">Status</th><th scope="col">Tenggat</th><th scope="col">Tindakan</th></tr></thead>

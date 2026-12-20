@@ -55,7 +55,9 @@
                 @forelse($stage->documents as $document)
                     @php
                         $canUpload = $team && \App\Services\Workflow::canSubmit($document);
-                        $canReview = $document->state === 'pending' && $user->can('review', $document);
+                        $canApprove = $stage->isActive() && $stage->state !== 'approved' && $document->state === 'pending'
+                            && $user->can('approve', $document);
+                        $canReturn = $canApprove && $user->can('review', $document);
                         $version = $document->versions->first();
                         $failedUpload = $errors->any() && old('_upload_document') === (string) $document->id;
                     @endphp
@@ -84,7 +86,7 @@
                         <div class="details-body doc-body">
                             <dl class="doc-meta">
                                 <div><dt>Penanggung jawab saat ini</dt><dd>{{ match($document->state) {
-                                    'pending' => $document->reviewer()->label(),
+                                    'pending' => $document->reviewer() === \App\Enums\Role::Program ? 'Manager Program / MEL' : $document->reviewer()->label(),
                                     'missing', 'revision' => 'Tim program',
                                     default => 'Pemeriksaan selesai',
                                 } }}</dd></div>
@@ -122,14 +124,14 @@
                                     <button class="button primary">{{ $document->state === 'revision' ? 'Ajukan ulang dokumen' : 'Ajukan dokumen' }}</button>
                                 </form>
                             @endif
-                            @if($canReview)
+                            @if($canApprove)
                                 <form class="form-stack decision-form" method="post" action="{{ route('document.review', $document) }}">
                                     @csrf
                                     <input type="hidden" name="version_id" value="{{ $version->id }}">
-                                    <label>Catatan pemeriksaan<textarea name="note" rows="2" maxlength="3000" placeholder="Wajib untuk permintaan revisi"></textarea></label>
+                                    <label>Catatan pemeriksaan<textarea name="note" rows="2" maxlength="3000" placeholder="{{ $canReturn ? 'Wajib untuk permintaan revisi' : 'Opsional' }}"></textarea></label>
                                     <div class="actions">
                                         <button class="button primary" name="decision" value="approve">Setujui dokumen</button>
-                                        <button class="button secondary" name="decision" value="return">Minta revisi</button>
+                                        @if($canReturn)<button class="button secondary" name="decision" value="return">Minta revisi</button>@endif
                                     </div>
                                 </form>
                             @endif
