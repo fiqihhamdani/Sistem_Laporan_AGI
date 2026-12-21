@@ -126,8 +126,32 @@
     font-weight: 700;
 }
 .entry-form h2 { padding-bottom: .57rem; border-bottom: 1px solid var(--line); }
-.entry-fields { display: grid; gap: .68rem; grid-template-columns: minmax(8rem, .64fr) minmax(0, 1.36fr); }
+.entry-fields {
+    display: grid;
+    align-items: start;
+    gap: .68rem;
+    grid-template-columns: minmax(8rem, .64fr) minmax(0, 1.36fr);
+}
+.entry-field { display: grid; gap: .3rem; min-width: 0; }
+.entry-date-fields.form-grid { align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .entry-form :is(input, textarea) { min-height: 44px; }
+.activity-entry-heading { margin-bottom: 1rem; }
+.activity-entry-heading .back-link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .4rem;
+    max-width: 100%;
+    padding-block: .38rem;
+    margin-bottom: .42rem;
+    overflow-wrap: anywhere;
+}
+.activity-entry-heading h1 { width: fit-content; font-size: var(--type-title-compact); }
+.content:focus-visible:has(.activity-entry-heading) { outline: none; }
+.content:focus-visible .activity-entry-heading h1 {
+    outline: 2px solid var(--canopy);
+    outline-offset: 4px;
+    border-radius: 2px;
+}
 .entry-actions {
     display: flex;
     flex-wrap: wrap;
@@ -179,6 +203,8 @@
 }
 @media (max-width: 570px) {
     .entry-fields, .entry-date-fields.form-grid { grid-template-columns: minmax(0, 1fr); }
+    .activity-entry-heading .back-link { align-items: center; min-height: 44px; margin-bottom: .18rem; }
+    .activity-entry-form .entry-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); }
     .requirement-group li { display: grid; }
 }
 .finance-filter { margin: 0 0 .6rem; }
