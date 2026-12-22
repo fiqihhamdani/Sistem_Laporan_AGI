@@ -1,7 +1,7 @@
 <x-layout title="Program">
     <div class="page-heading">
         <div><h1>Program</h1><p class="muted">Program dan tim yang dapat Anda akses.</p></div>
-        @can('manage', \App\Models\Program::class)<a href="{{ route('program.new') }}" class="button primary"><x-icon name="plus" :size="18" /> Program baru</a>@endcan
+        @can('create', \App\Models\Program::class)<a href="{{ route('program.new') }}" class="button primary"><x-icon name="plus" :size="18" /> Program baru</a>@endcan
     </div>
     <div class="list-toolbar">
         <form class="search-form" method="get">

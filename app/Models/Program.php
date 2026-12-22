@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,6 +18,11 @@ class Program extends Model
     public function users()
     {
         return $this->belongsToMany(User::class);
+    }
+
+    public function fieldStaff()
+    {
+        return $this->users()->where('users.role', Role::Field->value)->where('users.active', true);
     }
 
     public function scopeVisibleTo(Builder $query, User $user): Builder

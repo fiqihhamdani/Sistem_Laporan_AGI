@@ -152,6 +152,31 @@
     outline-offset: 4px;
     border-radius: 2px;
 }
+.activity-deadline-field { max-width: 19rem; }
+.entry-schedule-note, .activity-planning-context { font-size: var(--type-label); }
+.activity-planning-context {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2rem .75rem;
+    padding: .6rem .75rem;
+    border-left: 2px solid var(--canopy);
+    background: #eef3e9;
+}
+.activity-planning-link { min-height: 44px; white-space: normal; }
+.activity-staff-option { min-height: 44px; overflow-wrap: anywhere; }
+.schedule-proposals { padding: 0 1rem; margin: 0; list-style: none; }
+.schedule-proposals li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem .65rem;
+    padding-block: .7rem;
+    font-size: var(--type-label);
+    overflow-wrap: anywhere;
+}
+.schedule-proposals li + li { border-top: 1px solid #d6dfd0; }
+.schedule-proposals .button { min-height: 44px; }
 .entry-actions {
     display: flex;
     flex-wrap: wrap;
@@ -205,6 +230,7 @@
     .entry-fields, .entry-date-fields.form-grid { grid-template-columns: minmax(0, 1fr); }
     .activity-entry-heading .back-link { align-items: center; min-height: 44px; margin-bottom: .18rem; }
     .activity-entry-form .entry-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+    .activity-deadline-field { max-width: none; }
     .requirement-group li { display: grid; }
 }
 .finance-filter { margin: 0 0 .6rem; }

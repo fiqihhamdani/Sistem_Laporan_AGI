@@ -10,7 +10,7 @@ class ActivityRequirements
     public const DEFAULTS = [
         'before' => [
             ['name' => 'ToR', 'kind' => 'program'],
-            ['name' => 'Berita Acara', 'kind' => 'program'],
+            ['name' => 'Undangan', 'kind' => 'program'],
             ['name' => 'PJUM', 'kind' => 'finance'],
         ],
         'after' => [

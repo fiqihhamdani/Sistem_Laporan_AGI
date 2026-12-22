@@ -20,6 +20,11 @@ class ProgramPolicy
         return $user->role === Role::Program;
     }
 
+    public function create(User $user): bool
+    {
+        return $this->manage($user) || $user->role === Role::Mel;
+    }
+
     public function assign(User $user): bool
     {
         return in_array($user->role, [Role::Program, Role::Mel], true);

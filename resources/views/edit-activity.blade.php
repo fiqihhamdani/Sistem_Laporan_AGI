@@ -30,20 +30,15 @@
                     @error('location') aria-invalid="true" aria-describedby="location-error" @enderror>
                 <x-field-error name="location" />
             </div>
-            <div class="form-grid entry-date-fields">
-                <div class="entry-field">
-                    <label for="activity-schedule">Jadwal</label>
-                    <input id="activity-schedule" type="date" name="scheduled_on" value="{{ old('scheduled_on', $activity->scheduled_on?->format('Y-m-d')) }}"
-                        @error('scheduled_on') aria-invalid="true" aria-describedby="scheduled_on-error" @enderror>
-                    <x-field-error name="scheduled_on" />
-                </div>
-                <div class="entry-field">
-                    <label for="activity-deadline">Tenggat dokumen</label>
-                    <input id="activity-deadline" type="date" name="deadline" value="{{ old('deadline', $activity->deadline?->format('Y-m-d')) }}"
-                        @error('deadline') aria-invalid="true" aria-describedby="deadline-error" @enderror>
-                    <x-field-error name="deadline" />
-                </div>
+            <div class="entry-field activity-deadline-field">
+                <label for="activity-deadline">Tenggat dokumen (opsional)</label>
+                <input id="activity-deadline" type="date" name="deadline" value="{{ old('deadline', $activity->deadline?->format('Y-m-d')) }}"
+                    @error('deadline') aria-invalid="true" aria-describedby="deadline-error" @enderror>
+                <x-field-error name="deadline" />
             </div>
+            @unless($activity->exists)
+                <p class="muted entry-schedule-note">Kepala Program Kerja menetapkan jadwal dan tim lapangan setelah kegiatan dibuat.</p>
+            @endunless
             <div class="entry-actions">
                 <a class="button secondary" href="{{ $activity->exists ? route('activity', $activity) : route('program', $program) }}">Batal</a>
                 <button class="button primary" type="submit">Simpan kegiatan</button>

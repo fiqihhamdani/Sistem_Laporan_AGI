@@ -7,9 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class Activity extends Model
 {
-    protected $fillable = ['code', 'name', 'location', 'scheduled_on', 'deadline', 'started_at', 'ended_at'];
+    protected $fillable = ['code', 'name', 'location', 'scheduled_on', 'scheduled_until', 'deadline', 'started_at', 'ended_at'];
 
-    protected $casts = ['scheduled_on' => 'date', 'deadline' => 'date', 'started_at' => 'datetime', 'ended_at' => 'datetime'];
+    protected $casts = [
+        'scheduled_on' => 'date', 'scheduled_until' => 'date', 'deadline' => 'date',
+        'started_at' => 'datetime', 'ended_at' => 'datetime',
+    ];
 
     public const STATUSES = [
         'held' => 'Tertahan',
@@ -27,6 +30,29 @@ class Activity extends Model
     public function stages()
     {
         return $this->hasMany(Stage::class);
+    }
+
+    public function fieldTeam()
+    {
+        return $this->belongsToMany(User::class)->withPivot('proposed_on', 'proposed_until');
+    }
+
+    public function activeFieldTeam()
+    {
+        return $this->fieldTeam()->whereIn('users.id', $this->program->fieldStaff()->select('users.id'));
+    }
+
+    public function scheduleLabel(): string
+    {
+        if (! $this->scheduled_on) {
+            return 'Belum dijadwalkan';
+        }
+
+        $start = $this->scheduled_on->translatedFormat('d M Y');
+
+        return $this->scheduled_until && ! $this->scheduled_until->isSameDay($this->scheduled_on)
+            ? $start.' – '.$this->scheduled_until->translatedFormat('d M Y')
+            : $start;
     }
 
     public function stage(string $phase): Stage

@@ -63,8 +63,10 @@ Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan
 
 ## Alur kerja
 
-- Manager Program membuat program dengan nama dan deskripsi opsional. Kegiatan wajib memiliki kode unik dalam programnya dan dapat dicari lewat nama atau kode. Migrasi memberi kegiatan lama kode awal berbentuk `KEG-{id}` yang dapat diubah.
-- Setiap kegiatan baru otomatis mendapat ToR, Berita Acara, dan PJUM pada tahap **Sebelum Kegiatan**, serta Absensi, Dokumentasi, dan Rencana Tindak Lanjut pada tahap **Sesudah Kegiatan**. Tim Keuangan memeriksa PJUM. Manager Program memeriksa dokumen bawaan lainnya dan dapat menambahkan persyaratan khusus. Daftar dan riwayat kegiatan yang sudah ada tetap berlaku.
+- Manager Program dan Manager MEL membuat program dengan nama dan deskripsi opsional. Kegiatan wajib memiliki kode unik dalam programnya dan dapat dicari lewat nama atau kode. Migrasi kode memberi kegiatan lama kode awal berbentuk `KEG-{id}` yang dapat diubah.
+- Kegiatan baru dibuat tanpa tanggal pelaksanaan. Kepala Program Kerja yang ditugaskan pada program memilih Staf Lapangan untuk tiap kegiatan dan menetapkan tanggal mulai serta selesai. Staf yang dipilih dapat mengusulkan tanggal. Kalender menampilkan jadwal resmi setelah Kepala Program Kerja menetapkannya.
+- Migrasi penjadwalan menyimpan tanggal jadwal lama sebagai tanggal mulai dan membiarkan tanggal selesai kosong jika belum diketahui. Tanggal rencana dicatat terpisah dari waktu mulai dan selesai aktual.
+- Setiap kegiatan baru otomatis mendapat ToR, Undangan, dan PJUM pada tahap **Sebelum Kegiatan**, serta Absensi, Dokumentasi, dan Rencana Tindak Lanjut pada tahap **Sesudah Kegiatan**. Tim Keuangan memeriksa PJUM. Manager Program memeriksa dokumen bawaan lainnya dan dapat menambahkan persyaratan khusus. Daftar dan riwayat kegiatan yang sudah ada tetap berlaku.
 - Manager Program dapat menghapus program dan kegiatan dari halaman detail. Setelah konfirmasi, penghapusan mencakup dokumen, lampiran, dan riwayat terkait. Penghapusan program juga menghapus kegiatan dan penugasannya. Akun pengguna tetap tersedia.
 - Dokumentasi menerima 1–3 foto JPG per pengajuan. Untuk revisi, unggah kembali seluruh foto untuk versi baru. Rencana Tindak Lanjut mengharuskan tingkat urgensi (Rendah, Sedang, Tinggi, atau Mendesak) dan menerima catatan opsional. Urgensi dan foto disimpan per versi.
 - Manager MEL dan Manager Program mengatur akses tim dari halaman program.

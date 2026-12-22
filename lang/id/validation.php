@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'after_or_equal' => ':Attribute harus pada atau setelah :date.',
     'array' => ':Attribute harus berupa daftar.',
     'between' => ['numeric' => ':Attribute harus antara :min dan :max.'],
     'boolean' => 'Nilai :attribute tidak valid.',
@@ -23,7 +24,7 @@ return [
     ],
     'mimes' => 'Format :attribute harus salah satu dari :values.',
     'mimetypes' => ':Attribute harus berupa berkas JPG.',
-    'min' => ['string' => ':Attribute minimal :min karakter.'],
+    'min' => ['string' => ':Attribute minimal :min karakter.', 'numeric' => ':Attribute harus minimal :min.'],
     'required' => ':Attribute wajib diisi.',
     'required_if' => ':Attribute wajib diisi untuk permintaan perbaikan.',
     'string' => ':Attribute harus berupa teks.',
@@ -46,7 +47,10 @@ return [
         'photos' => 'foto dokumentasi',
         'photos.*' => 'foto dokumentasi',
         'role' => 'peran',
-        'scheduled_on' => 'jadwal',
+        'scheduled_on' => 'tanggal mulai kegiatan',
+        'scheduled_until' => 'tanggal selesai kegiatan',
+        'staff' => 'staf lapangan',
+        'staff.*' => 'staf lapangan',
         'urgency' => 'tingkat urgensi',
         'urgency_note' => 'catatan urgensi',
         'upload_limit_mb' => 'batas ukuran unggahan',

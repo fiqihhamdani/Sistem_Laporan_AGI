@@ -260,10 +260,11 @@ class WorkflowTest extends TestCase
     public function test_new_activity_receives_stage_defaults_and_pjum_is_reviewed_by_finance(): void
     {
         $this->actingAs($this->manager)->get(route('program.new'))->assertOk()->assertSee('Dokumen bawaan');
-        $this->get(route('activity.new', $this->program))->assertOk()->assertSee('Verifikasi Tim Keuangan');
+        $this->get(route('activity.new', $this->program))->assertOk()
+            ->assertSeeInOrder(['ToR', 'Undangan', 'PJUM', 'Verifikasi Tim Keuangan']);
         $activity = $this->createActivityWithDefaults();
 
-        $this->assertSame(['ToR', 'Berita Acara', 'PJUM'], $activity->stage('before')->documents->pluck('name')->all());
+        $this->assertSame(['ToR', 'Undangan', 'PJUM'], $activity->stage('before')->documents->pluck('name')->all());
         $this->assertSame(['Absensi', 'Dokumentasi', 'Rencana Tindak Lanjut'], $activity->stage('after')->documents->pluck('name')->all());
 
         $pjum = $activity->stage('before')->documents->firstWhere('name', 'PJUM');
@@ -552,6 +553,125 @@ class WorkflowTest extends TestCase
         $this->post(route('activity.create', $other), ['name' => 'Observasi Pesisir', 'code' => 'HUT-02'])->assertSessionHasNoErrors();
         $this->actingAs($this->field)->get(route('activities', ['q' => 'HUT-02']))
             ->assertOk()->assertSee('Pelatihan Hutan')->assertDontSee('Observasi Pesisir');
+    }
+
+    public function test_both_managers_can_create_unscheduled_activities_without_expanding_mel_management(): void
+    {
+        foreach ([$this->manager, $this->mel] as $manager) {
+            $this->actingAs($manager)->get(route('programs'))->assertOk()->assertSee('Program baru');
+            $this->get(route('program.new'))->assertOk();
+            $name = 'Program '.$manager->role->value;
+            $this->post(route('program.create'), ['name' => $name])->assertSessionHasNoErrors();
+            $program = Program::where('name', $name)->firstOrFail();
+            $this->get(route('program', $program))->assertOk()->assertSee('Kegiatan baru');
+            $this->get(route('activity.new', $program))->assertOk()->assertSee('Undangan')
+                ->assertDontSee('name="scheduled_on"', false);
+            $this->post(route('activity.create', $program), [
+                'code' => 'RENCANA-01', 'name' => 'Kegiatan baru',
+                'scheduled_on' => '2027-01-01', 'scheduled_until' => '2027-01-02',
+            ])->assertSessionHasNoErrors();
+            $activity = $program->activities()->firstOrFail();
+            $this->assertNull($activity->scheduled_on);
+            $this->assertNull($activity->scheduled_until);
+            $this->get(route('activity', $activity))->assertOk()->assertSee('Belum dijadwalkan');
+        }
+
+        $this->get(route('program.edit', $this->program))->assertForbidden();
+        $this->post(route('program.save', $this->program), ['name' => 'Tidak diizinkan'])->assertForbidden();
+        $this->get(route('activity.edit', [$this->program, $this->activity]))->assertForbidden();
+        $this->post(route('activity.save', [$this->program, $this->activity]), [
+            'code' => $this->activity->code, 'name' => 'Tidak diizinkan',
+        ])->assertForbidden();
+    }
+
+    public function test_lead_assigns_only_active_program_staff_per_activity_and_revocation_removes_proposals(): void
+    {
+        $second = User::create(['name' => 'Staf Kedua', 'email' => 'kedua@akar.test', 'password' => 'TestPassword123!']);
+        $inactive = User::create([
+            'name' => 'Staf Nonaktif', 'email' => 'nonaktif@akar.test', 'password' => 'TestPassword123!', 'active' => false,
+        ]);
+        $outside = User::create(['name' => 'Staf Program Lain', 'email' => 'luar@akar.test', 'password' => 'TestPassword123!']);
+        $other = Program::create(['name' => 'Program Lain']);
+        $other->users()->attach($outside);
+        $otherActivity = $this->activity($other, 'Kegiatan luar');
+        $anotherActivity = $this->activity($this->program, 'Kegiatan lain dalam program');
+        $this->program->users()->attach([$second->id, $inactive->id]);
+        $activity = $this->activity;
+
+        $this->actingAs($this->lead)->get(route('activity.team', $activity))->assertOk()
+            ->assertSee($second->name)->assertDontSee($inactive->name)->assertDontSee($outside->name);
+        foreach ([$inactive, $outside, $this->lead] as $invalid) {
+            $this->post(route('activity.team.save', $activity), ['staff' => [$this->field->id, $invalid->id]])
+                ->assertSessionHasErrors('staff');
+        }
+        $this->assertSame(0, $activity->fieldTeam()->count());
+        $this->post(route('activity.team.save', $otherActivity), ['staff' => [$outside->id]])->assertNotFound();
+        $this->post(route('activity.team.save', $activity), ['staff' => [$this->field->id, $second->id]])
+            ->assertRedirect(route('activity', $activity));
+        $this->assertSame(2, $activity->fieldTeam()->count());
+        $this->assertSame(0, $anotherActivity->fieldTeam()->count());
+        $this->get(route('activity', $activity))->assertOk()->assertSee($second->name)->assertDontSee($inactive->name);
+        $this->actingAs($this->field)->post(route('activity.team.save', $activity), ['staff' => []])->assertForbidden();
+        $this->post(route('activity.proposal.save', $activity), [
+            'scheduled_on' => '2027-01-09', 'scheduled_until' => '2027-01-09',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->mel)->post(route('program.assign', $this->program), ['users' => [$this->lead->id, $second->id]])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('activity_user', ['activity_id' => $activity->id, 'user_id' => $this->field->id]);
+        $this->actingAs($this->field)->get(route('activity.proposal', $activity))->assertNotFound();
+        $this->actingAs($this->lead)->post(route('activity.team.save', $activity), ['staff' => []])->assertSessionHasNoErrors();
+        $this->assertSame(0, $activity->fieldTeam()->count());
+    }
+
+    public function test_proposals_stay_separate_until_the_lead_sets_an_official_schedule(): void
+    {
+        $activity = $this->activity;
+        $dates = ['scheduled_on' => '2027-01-31', 'scheduled_until' => '2027-02-02'];
+        $reversed = ['scheduled_on' => '2027-02-02', 'scheduled_until' => '2027-01-31'];
+        $proposal = route('activity.proposal.save', $activity);
+        $schedule = route('activity.schedule.save', $activity);
+
+        $this->actingAs($this->field)->post($proposal, $dates)->assertForbidden();
+        $this->actingAs($this->lead)->post(route('activity.team.save', $activity), ['staff' => [$this->field->id]])
+            ->assertSessionHasNoErrors();
+        foreach ([$this->field, $this->manager, $this->mel] as $unauthorized) {
+            $this->actingAs($unauthorized)->post($schedule, $dates)->assertForbidden();
+        }
+        $outsideLead = User::create([
+            'name' => 'Kepala Program Lain', 'email' => 'kepala-luar@akar.test', 'password' => 'TestPassword123!', 'role' => Role::Lead,
+        ]);
+        $this->actingAs($outsideLead)->post($schedule, $dates)->assertNotFound();
+
+        $this->actingAs($this->field)->get(route('activity', $activity))->assertOk()
+            ->assertSee('Usulkan jadwal')->assertDontSee('Atur jadwal');
+        $this->post($proposal, $reversed)->assertSessionHasErrors('scheduled_until');
+        $this->post($proposal, $dates)->assertRedirect(route('activity', $activity));
+        $this->assertNull($activity->refresh()->scheduled_on);
+        $this->get(route('dashboard', ['bulan' => '2027-02']))->assertOk()
+            ->assertViewHas('agenda', fn (array $agenda) => $agenda['scheduled']->isEmpty());
+
+        $this->actingAs($this->lead)->get(route('activity.schedule', $activity))->assertOk()
+            ->assertSee('Tetapkan usulan')->assertSee('02 Feb 2027');
+        $this->post($schedule, $reversed)->assertSessionHasErrors('scheduled_until');
+        $this->post($schedule, ['scheduled_on' => $dates['scheduled_on']])->assertSessionHasErrors('scheduled_until');
+        $this->post($schedule, $dates)->assertRedirect(route('activity', $activity));
+        $this->assertSame($dates['scheduled_on'], $activity->refresh()->scheduled_on->toDateString());
+        $this->assertSame($dates['scheduled_until'], $activity->scheduled_until->toDateString());
+        $this->assertNull($activity->started_at);
+        $this->assertNull($activity->ended_at);
+        $this->get(route('activity', $activity))->assertOk()->assertSee('31 Jan 2027 – 02 Feb 2027');
+        $this->get(route('activities'))->assertOk()->assertSee('31 Jan 2027 – 02 Feb 2027');
+        foreach (['2027-01' => ['2027-01-31'], '2027-02' => ['2027-02-01', '2027-02-02']] as $month => $expectedDays) {
+            $this->get(route('dashboard', ['bulan' => $month]))->assertOk()
+                ->assertViewHas('agenda', fn (array $agenda) => $agenda['scheduled']->keys()->all() === $expectedDays);
+        }
+        $this->post($schedule, ['scheduled_on' => '2027-02-03', 'scheduled_until' => '2027-02-03'])->assertSessionHasNoErrors();
+        $this->actingAs($this->manager)->post(route('activity.save', [$this->program, $activity]), [
+            'code' => $activity->code, 'name' => 'Nama diubah', ...$dates,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('2027-02-03', $activity->refresh()->scheduled_on->toDateString());
+        $this->assertSame('2027-02-03', $activity->scheduled_until->toDateString());
     }
 
     private function createActivityWithDefaults(): Activity

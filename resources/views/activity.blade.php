@@ -25,10 +25,30 @@
         </div>
     </div>
     <dl class="activity-meta">
-        <div><dt>Jadwal</dt><dd>{{ $activity->scheduled_on?->translatedFormat('d F Y') ?? 'Belum dijadwalkan' }}</dd></div>
+        <div>
+            <dt>Jadwal rencana</dt>
+            <dd>{{ $activity->scheduleLabel() }}</dd>
+            @can('plan', $activity)
+                <dd><a class="text-link activity-planning-link" href="{{ route('activity.schedule', $activity) }}">Atur jadwal <x-icon name="arrow" :size="15" /></a></dd>
+            @elsecan('proposeSchedule', $activity)
+                <dd><a class="text-link activity-planning-link" href="{{ route('activity.proposal', $activity) }}">Usulkan jadwal <x-icon name="arrow" :size="15" /></a></dd>
+            @endcan
+        </div>
         <div><dt>Lokasi</dt><dd>{{ $activity->location ?: 'Belum ditetapkan' }}</dd></div>
         <div><dt>Tenggat</dt><dd>{{ $activity->deadline?->translatedFormat('d F Y') ?? '—' }}</dd></div>
-        <div><dt>Tim program</dt><dd>{{ $activity->program->users->pluck('name')->join(', ') ?: 'Belum ada penugasan' }}</dd></div>
+        <div>
+            <dt>Tim lapangan</dt>
+            <dd>{{ $fieldTeam->pluck('name')->join(', ') ?: 'Belum ada staf yang dipilih' }}</dd>
+            @can('plan', $activity)
+                <dd><a class="text-link activity-planning-link" href="{{ route('activity.team', $activity) }}">Atur tim lapangan <x-icon name="arrow" :size="15" /></a></dd>
+            @endcan
+        </div>
+        @if($activity->started_at)
+            <div><dt>Mulai aktual</dt><dd>{{ $activity->started_at->translatedFormat('d M Y, H:i') }}</dd></div>
+        @endif
+        @if($activity->ended_at)
+            <div><dt>Selesai aktual</dt><dd>{{ $activity->ended_at->translatedFormat('d M Y, H:i') }}</dd></div>
+        @endif
     </dl>
     <x-living.river :$activity />
     <nav class="phase-nav" aria-label="Tahap kegiatan">

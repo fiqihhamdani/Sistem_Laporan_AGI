@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityPlanningController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\MonitoringController;
@@ -29,6 +30,12 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
 
     Route::get('/kegiatan', [MonitoringController::class, 'activities'])->name('activities');
     Route::get('/kegiatan/{activity}', [MonitoringController::class, 'activity'])->name('activity');
+    Route::get('/kegiatan/{activity}/jadwal', [ActivityPlanningController::class, 'scheduleForm'])->name('activity.schedule');
+    Route::post('/kegiatan/{activity}/jadwal', [ActivityPlanningController::class, 'saveSchedule'])->name('activity.schedule.save');
+    Route::get('/kegiatan/{activity}/usulan-jadwal', [ActivityPlanningController::class, 'proposalForm'])->name('activity.proposal');
+    Route::post('/kegiatan/{activity}/usulan-jadwal', [ActivityPlanningController::class, 'saveProposal'])->name('activity.proposal.save');
+    Route::get('/kegiatan/{activity}/tim-lapangan', [ActivityPlanningController::class, 'teamForm'])->name('activity.team');
+    Route::post('/kegiatan/{activity}/tim-lapangan', [ActivityPlanningController::class, 'saveTeam'])->name('activity.team.save');
     Route::get('/kegiatan/{activity}/hapus', [ManagementController::class, 'confirmActivityDeletion'])->name('activity.delete');
     Route::delete('/kegiatan/{activity}', [ManagementController::class, 'deleteActivity'])->name('activity.destroy');
     Route::get('/program/{program}/kegiatan/baru', [ManagementController::class, 'activityForm'])->name('activity.new');

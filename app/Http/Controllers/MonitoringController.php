@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Gate;
 
 class MonitoringController extends Controller
@@ -164,8 +165,7 @@ class MonitoringController extends Controller
             $monthInput = $request->query('bulan');
             $month = is_string($monthInput) && preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $monthInput)
                 ? Carbon::createFromFormat('!Y-m', $monthInput) : now()->startOfMonth();
-            $scheduled = $activities->filter(fn ($activity) => $activity->scheduled_on?->format('Y-m') === $month->format('Y-m'))
-                ->sortBy('scheduled_on')->groupBy(fn ($activity) => $activity->scheduled_on->toDateString());
+            $scheduled = $this->scheduledDays($activities->sortBy('scheduled_on'), $month);
             $today = now()->toDateString();
             $selectedDate = $month->isCurrentMonth()
                 ? ($scheduled->keys()->first(fn ($day) => $day >= $today) ?? $today)
@@ -180,6 +180,25 @@ class MonitoringController extends Controller
             'role', 'programs', 'programOptions', 'selectedProgram', 'counts', 'queue', 'visualization', 'queueOptions', 'queueCounts', 'queueFilter',
             'financeCounts', 'financeState', 'financeQueue', 'urgencyCounts', 'urgency', 'followUps', 'tracksUrgency', 'agenda',
         ));
+    }
+
+    private function scheduledDays(iterable $activities, Carbon $month): SupportCollection
+    {
+        $days = [];
+        $monthEnd = $month->copy()->endOfMonth()->startOfDay();
+        foreach ($activities as $activity) {
+            if (! $activity->scheduled_on) {
+                continue;
+            }
+
+            $start = $activity->scheduled_on->max($month);
+            $end = ($activity->scheduled_until ?? $activity->scheduled_on)->min($monthEnd);
+            for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
+                $days[$day->toDateString()][] = $activity;
+            }
+        }
+
+        return collect($days)->sortKeys()->map(fn (array $items) => collect($items));
     }
 
     private function selectedProgram(Request $request, Collection $programs): ?Program
@@ -235,7 +254,8 @@ class MonitoringController extends Controller
     public function activity(Request $request, Activity $activity)
     {
         Gate::authorize('view', $activity->program);
-        $activity->load('program.users', 'stages.decisions', 'stages.documents.versions.review', 'stages.documents.versions.attachments');
+        $activity->load('stages.decisions', 'stages.documents.versions.review', 'stages.documents.versions.attachments');
+        $fieldTeam = $activity->activeFieldTeam()->orderBy('users.name')->orderBy('users.id')->get();
         $status = $activity->status();
         $phase = $request->query('tahap', $activity->ended_at ? 'after' : 'before') === 'after' ? 'after' : 'before';
         $stage = $activity->stage($phase);
@@ -245,6 +265,6 @@ class MonitoringController extends Controller
         }
         $uploadLimit = SystemSetting::uploadLimit();
 
-        return view('activity', compact('activity', 'stage', 'status', 'uploadLimit'));
+        return view('activity', compact('activity', 'stage', 'status', 'uploadLimit', 'fieldTeam'));
     }
 }

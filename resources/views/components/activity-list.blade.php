@@ -12,7 +12,7 @@
                         @if($showProgram)<small class="muted">{{ $activity->program->name }}</small>@endif
                     </th>
                     <td data-label="Status" class="activity-status"><x-status :state="$activity->status()" :label="\App\Models\Activity::STATUSES[$activity->status()]" /></td>
-                    <td data-label="Jadwal" class="activity-date">{{ $activity->scheduled_on?->translatedFormat('d M Y') ?? '—' }}</td>
+                    <td data-label="Jadwal" class="activity-date">{{ $activity->scheduleLabel() }}</td>
                     @foreach(['before', 'after'] as $phase)
                         <td class="activity-progress" data-label="{{ $activity->stage($phase)->label() }}"><x-progress :stage="$activity->stage($phase)" compact /></td>
                     @endforeach

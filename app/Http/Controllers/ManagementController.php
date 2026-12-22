@@ -19,14 +19,14 @@ class ManagementController extends Controller
 {
     public function programForm(?Program $program = null)
     {
-        Gate::authorize('manage', Program::class);
+        Gate::authorize($program ? 'manage' : 'create', Program::class);
 
         return view('edit-program', ['program' => $program ?? new Program]);
     }
 
     public function saveProgram(Request $request, ?Program $program = null)
     {
-        Gate::authorize('manage', Program::class);
+        Gate::authorize($program ? 'manage' : 'create', Program::class);
         $fields = $request->validate([
             'name' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -84,7 +84,12 @@ class ManagementController extends Controller
             'users.*' => ['integer', 'distinct', Rule::exists('users', 'id')->whereIn('role', [Role::Lead->value, Role::Field->value])],
         ]);
         DB::transaction(function () use ($program, $fields) {
-            Program::lockForUpdate()->findOrFail($program->id)->users()->sync($fields['users'] ?? []);
+            $locked = Program::lockForUpdate()->findOrFail($program->id);
+            $changes = $locked->users()->sync($fields['users'] ?? []);
+            if ($changes['detached'] !== []) {
+                DB::table('activity_user')->whereIn('activity_id', $locked->activities()->select('id'))
+                    ->whereIntegerInRaw('user_id', $changes['detached'])->delete();
+            }
         });
 
         return to_route('program', $program)->with('notice', 'Penugasan diperbarui.');
@@ -92,7 +97,7 @@ class ManagementController extends Controller
 
     public function activityForm(Program $program, ?Activity $activity = null)
     {
-        Gate::authorize('manage', Program::class);
+        Gate::authorize($activity ? 'manage' : 'create', Program::class);
         abort_if($activity && $activity->program_id !== $program->id, 404);
 
         return view('edit-activity', ['program' => $program, 'activity' => $activity ?? new Activity]);
@@ -100,7 +105,7 @@ class ManagementController extends Controller
 
     public function saveActivity(Request $request, ActivityRequirements $requirements, Program $program, ?Activity $activity = null)
     {
-        Gate::authorize('manage', Program::class);
+        Gate::authorize($activity ? 'manage' : 'create', Program::class);
         abort_if($activity && $activity->program_id !== $program->id, 404);
         $activity = DB::transaction(function () use ($request, $program, $activity, $requirements) {
             $locked = Program::lockForUpdate()->findOrFail($program->id);
@@ -108,7 +113,6 @@ class ManagementController extends Controller
                 'code' => ['required', 'string', 'max:32', Rule::unique('activities')->where('program_id', $locked->id)->ignore($activity?->id)],
                 'name' => ['required', 'string', 'max:180'],
                 'location' => ['nullable', 'string', 'max:180'],
-                'scheduled_on' => ['nullable', 'date_format:Y-m-d'],
                 'deadline' => ['nullable', 'date_format:Y-m-d'],
             ]);
             if ($activity) {
@@ -198,10 +202,13 @@ class ManagementController extends Controller
         }
         $account ??= new User;
         DB::transaction(function () use ($account, $fields) {
-            $roleChanged = $account->exists && $account->role->value !== $fields['role'];
+            $previousRole = $account->exists ? $account->role : null;
             $account->fill($fields)->save();
-            if ($roleChanged && ! $account->role->isAssignedTeam()) {
+            if ($previousRole && $previousRole !== $account->role && ! $account->role->isAssignedTeam()) {
                 $account->programs()->detach();
+            }
+            if ($previousRole === Role::Field && $account->role !== Role::Field) {
+                DB::table('activity_user')->where('user_id', $account->id)->delete();
             }
             if (isset($fields['password']) || ! $account->active) {
                 DB::table('sessions')->where('user_id', $account->id)->delete();

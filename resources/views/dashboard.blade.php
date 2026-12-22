@@ -35,13 +35,16 @@
                 <h1>{{ $heading }}</h1>
                 <p class="hero-scope">{{ $selectedProgram ? $selectedProgram->name : $programs->count().' program · '.array_sum($counts).' kegiatan' }}</p>
             </div>
-            @if($role === \App\Enums\Role::Program)
-                <a class="hero-link" href="{{ $activityProgram ? route('activity.new', $activityProgram) : route('program.new') }}">
-                    <x-icon name="plus" :size="16" />{{ $activityProgram ? 'Tambah kegiatan' : 'Tambah program' }}
-                </a>
-            @elseif($role === \App\Enums\Role::Mel)
-                <a class="hero-link" href="{{ route('users') }}"><x-icon name="users" :size="16" /> Kelola pengguna</a>
-            @endif
+            @can('create', \App\Models\Program::class)
+                <div class="actions">
+                    <a class="hero-link" href="{{ $activityProgram ? route('activity.new', $activityProgram) : route('program.new') }}">
+                        <x-icon name="plus" :size="16" />{{ $activityProgram ? 'Tambah kegiatan' : 'Tambah program' }}
+                    </a>
+                    @if($isMel)
+                        <a class="hero-link" href="{{ route('users') }}"><x-icon name="users" :size="16" /> Kelola pengguna</a>
+                    @endif
+                </div>
+            @endcan
         </header>
 
         @if($role === \App\Enums\Role::Finance)
