@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class ManagementController extends Controller
 {
@@ -71,28 +72,32 @@ class ManagementController extends Controller
     public function assignForm(Program $program)
     {
         Gate::authorize('assign', Program::class);
-        $team = User::whereIn('role', [Role::Lead->value, Role::Field->value])->orderBy('name')->get();
+        $heads = User::activeWithRole(Role::Lead)->orderBy('name')->orderBy('id')->get();
+        $assigned = $program->heads()->pluck('users.id')->all();
 
-        return view('assign', compact('program', 'team'));
+        return view('assign', compact('program', 'heads', 'assigned'));
     }
 
     public function assign(Request $request, Program $program)
     {
         Gate::authorize('assign', Program::class);
         $fields = $request->validate([
-            'users' => ['sometimes', 'array'],
-            'users.*' => ['integer', 'distinct', Rule::exists('users', 'id')->whereIn('role', [Role::Lead->value, Role::Field->value])],
+            'users' => ['sometimes', 'array', 'list'],
+            'users.*' => ['integer', 'min:1', 'distinct'],
         ]);
         DB::transaction(function () use ($program, $fields) {
             $locked = Program::lockForUpdate()->findOrFail($program->id);
-            $changes = $locked->users()->sync($fields['users'] ?? []);
-            if ($changes['detached'] !== []) {
-                DB::table('activity_user')->whereIn('activity_id', $locked->activities()->select('id'))
-                    ->whereIntegerInRaw('user_id', $changes['detached'])->delete();
+            $ids = $fields['users'] ?? [];
+            $eligible = User::activeWithRole(Role::Lead)->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
+            if ($eligible->count() !== count($ids)) {
+                throw ValidationException::withMessages(['users' => 'Pilih akun Kepala Program Kerja yang aktif.']);
             }
-        });
+            $removed = $locked->users()->where('users.role', Role::Lead->value)->pluck('users.id')->diff($eligible);
+            $locked->users()->detach($removed->all());
+            $locked->users()->syncWithoutDetaching($eligible->all());
+        }, 3);
 
-        return to_route('program', $program)->with('notice', 'Penugasan diperbarui.');
+        return to_route('program', $program)->with('notice', 'Penunjukan Kepala Program Kerja disimpan.');
     }
 
     public function activityForm(Program $program, ?Activity $activity = null)
@@ -113,6 +118,8 @@ class ManagementController extends Controller
                 'code' => ['required', 'string', 'max:32', Rule::unique('activities')->where('program_id', $locked->id)->ignore($activity?->id)],
                 'name' => ['required', 'string', 'max:180'],
                 'location' => ['nullable', 'string', 'max:180'],
+                'village' => ['nullable', 'string', 'max:180'],
+                'regency' => ['nullable', 'string', 'max:180'],
                 'deadline' => ['nullable', 'date_format:Y-m-d'],
             ]);
             if ($activity) {
@@ -133,7 +140,7 @@ class ManagementController extends Controller
     public function confirmActivityDeletion(Activity $activity)
     {
         Gate::authorize('manage', Program::class);
-        Gate::authorize('view', $activity->program);
+        Gate::authorize('view', $activity);
 
         return view('confirm-deletion', [
             'title' => 'Hapus kegiatan',
@@ -148,7 +155,7 @@ class ManagementController extends Controller
     public function deleteActivity(Request $request, Activity $activity, ProgramDeletion $deletion)
     {
         Gate::authorize('manage', Program::class);
-        Gate::authorize('view', $activity->program);
+        Gate::authorize('view', $activity);
         $request->validate(['confirm_deletion' => ['accepted']], ['confirm_deletion.accepted' => 'Centang konfirmasi untuk melanjutkan.']);
 
         $cleaned = $deletion->deleteActivity($activity);
@@ -166,11 +173,15 @@ class ManagementController extends Controller
         $role = is_string($roleInput) ? Role::tryFrom($roleInput) : null;
         $programs = Program::orderBy('name')->orderBy('id')->get(['id', 'name']);
         $assignment = $programs->find($request->integer('program'));
-        $users = User::with('programs')
+        $users = User::with(['programs:id,name', 'activityAssignments:id,program_id', 'activityAssignments.program:id,name'])
             ->when($search !== '', fn ($query) => $query->where(fn ($name) => $name
                 ->where('name', 'like', "%$search%")->orWhere('email', 'like', "%$search%")))
             ->when($role, fn ($query) => $query->where('role', $role->value))
-            ->when($assignment, fn ($query) => $query->whereHas('programs', fn ($program) => $program->whereKey($assignment->id)))
+            ->when($assignment, fn ($query) => $query->where(fn ($scope) => $scope
+                ->where(fn ($head) => $head->where('role', Role::Lead->value)
+                    ->whereHas('programs', fn ($program) => $program->whereKey($assignment->id)))
+                ->orWhere(fn ($field) => $field->where('role', Role::Field->value)
+                    ->whereHas('activityAssignments', fn ($activity) => $activity->whereBelongsTo($assignment)))))
             ->orderBy('name')->paginate(15)->withQueryString();
 
         return view('users', compact('users', 'search', 'role', 'programs', 'assignment'));
@@ -202,9 +213,10 @@ class ManagementController extends Controller
         }
         $account ??= new User;
         DB::transaction(function () use ($account, $fields) {
+            $account = $account->exists ? User::lockForUpdate()->findOrFail($account->id) : $account;
             $previousRole = $account->exists ? $account->role : null;
             $account->fill($fields)->save();
-            if ($previousRole && $previousRole !== $account->role && ! $account->role->isAssignedTeam()) {
+            if ($previousRole && $previousRole !== $account->role) {
                 $account->programs()->detach();
             }
             if ($previousRole === Role::Field && $account->role !== Role::Field) {
@@ -213,7 +225,7 @@ class ManagementController extends Controller
             if (isset($fields['password']) || ! $account->active) {
                 DB::table('sessions')->where('user_id', $account->id)->delete();
             }
-        });
+        }, 3);
 
         return to_route('users')->with('notice', 'Akun disimpan.');
     }

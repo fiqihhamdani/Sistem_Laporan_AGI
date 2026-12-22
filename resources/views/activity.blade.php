@@ -34,7 +34,7 @@
                 <dd><a class="text-link activity-planning-link" href="{{ route('activity.proposal', $activity) }}">Usulkan jadwal <x-icon name="arrow" :size="15" /></a></dd>
             @endcan
         </div>
-        <div><dt>Lokasi</dt><dd>{{ $activity->location ?: 'Belum ditetapkan' }}</dd></div>
+        <div><dt>Lokasi</dt><dd class="activity-location-detail">{{ $activity->locationLabel() ?: 'Belum ditetapkan' }}</dd></div>
         <div><dt>Tenggat</dt><dd>{{ $activity->deadline?->translatedFormat('d F Y') ?? '—' }}</dd></div>
         <div>
             <dt>Tim lapangan</dt>

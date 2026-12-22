@@ -24,10 +24,17 @@
             <thead><tr><th>Pengguna</th><th>Peran</th><th>Penugasan program</th><th>Status</th><th><span class="sr-only">Tindakan</span></th></tr></thead>
             <tbody>
                 @forelse($users as $person)
+                    @php
+                        $assignmentNames = match ($person->role) {
+                            \App\Enums\Role::Lead => $person->programs->pluck('name')->join(', '),
+                            \App\Enums\Role::Field => $person->activityAssignments->pluck('program')->unique('id')->pluck('name')->join(', '),
+                            default => 'Lintas program',
+                        };
+                    @endphp
                     <tr>
                         <td data-label="Pengguna"><strong>{{ $person->name }}</strong><small>{{ $person->email }}</small></td>
                         <td data-label="Peran">{{ $person->role->label() }}</td>
-                        <td data-label="Program">{{ $person->role->isAssignedTeam() ? ($person->programs->pluck('name')->join(', ') ?: 'Belum ditugaskan') : 'Lintas program' }}</td>
+                        <td data-label="Program">{{ $assignmentNames ?: 'Belum ditugaskan' }}</td>
                         <td data-label="Status"><x-status :state="$person->active ? 'approved' : 'missing'" :label="$person->active ? 'Aktif' : 'Nonaktif'" /></td>
                         <td class="row-link"><a class="text-link" href="{{ route('user.edit', $person) }}">Ubah</a></td>
                     </tr>

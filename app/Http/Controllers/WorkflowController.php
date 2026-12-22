@@ -197,7 +197,7 @@ class WorkflowController extends Controller
 
     public function decide(Request $request, Stage $stage)
     {
-        Gate::authorize('view', $stage->activity->program);
+        Gate::authorize('view', $stage->activity);
         $user = $request->user();
         abort_unless(in_array($user->role, [Role::Program, Role::Mel], true), 403);
         $fields = $request->validate([
@@ -236,7 +236,7 @@ class WorkflowController extends Controller
 
     public function address(Request $request, Stage $stage)
     {
-        Gate::authorize('view', $stage->activity->program);
+        Gate::authorize('view', $stage->activity);
         abort_unless($request->user()->role->isAssignedTeam(), 403);
         $fields = $request->validate(['note' => ['required', 'string', 'max:3000']]);
         $this->workflow->change($stage->activity, function (Activity $activity) use ($stage, $request, $fields) {
@@ -251,7 +251,7 @@ class WorkflowController extends Controller
 
     public function lifecycle(Request $request, Activity $activity, string $action)
     {
-        Gate::authorize('view', $activity->program);
+        Gate::authorize('view', $activity);
         abort_unless($request->user()->role->isAssignedTeam() || $request->user()->role === Role::Program, 403);
         $this->workflow->change($activity, function (Activity $activity) use ($action) {
             if ($action === 'start') {

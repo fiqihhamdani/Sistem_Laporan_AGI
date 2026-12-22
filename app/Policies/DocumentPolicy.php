@@ -11,7 +11,7 @@ class DocumentPolicy
 {
     public function view(User $user, Document $document): Response
     {
-        return $user->can('view', $document->stage->activity->program)
+        return $user->can('view', $document->stage->activity)
             ? Response::allow() : Response::denyAsNotFound();
     }
 

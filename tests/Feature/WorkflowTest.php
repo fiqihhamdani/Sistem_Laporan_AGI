@@ -46,8 +46,9 @@ class WorkflowTest extends TestCase
             ]);
         }
         $this->program = Program::create(['code' => '30.30', 'name' => 'Program Organisasi']);
-        $this->program->users()->attach([$this->field->id, $this->lead->id]);
+        $this->program->users()->attach($this->lead->id);
         $this->activity = $this->activity($this->program, 'Pelatihan Manajemen Organisasi');
+        $this->activity->fieldTeam()->attach($this->field->id);
     }
 
     public function test_login_and_active_user_middleware(): void
@@ -213,11 +214,11 @@ class WorkflowTest extends TestCase
         $otherProgram = Program::create(['code' => '40.10', 'name' => 'Sumber Daya Alam']);
         $otherActivity = $this->activity($otherProgram, 'Kunjungan Hutan Desa');
         $doc = $otherActivity->stage('before')->documents()->create(['name' => 'Data Hutan', 'kind' => 'program']);
-        $otherProgram->users()->attach($this->field);
+        $otherActivity->fieldTeam()->attach($this->field);
         $this->upload($this->field, $doc)->assertSessionHasNoErrors();
         $version = $doc->versions()->firstOrFail();
         $this->actingAs($this->field)->get(route('document.download', $version))->assertOk()->assertDownload('contoh.pdf');
-        $otherProgram->users()->detach($this->field);
+        $otherActivity->fieldTeam()->detach($this->field);
         foreach ([$this->field, $this->lead] as $user) {
             $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertDontSee('Sumber Daya Alam');
             $this->get(route('programs', ['q' => 'Sumber Daya Alam']))->assertOk()->assertSee('Tidak ada program yang ditemukan.');
@@ -248,9 +249,12 @@ class WorkflowTest extends TestCase
             'password' => 'TestPassword123!', 'password_confirmation' => 'TestPassword123!',
         ])->assertSessionHasNoErrors();
         $account = User::where('email', 'baru@akar.test')->firstOrFail();
-        $this->post(route('program.assign', $program), ['users' => [$account->id]])->assertSessionHasNoErrors();
+        $this->post(route('program.assign', $program), ['users' => [$account->id]])->assertSessionHasErrors('users');
+        $this->post(route('program.assign', $program), ['users' => [$this->lead->id]])->assertSessionHasNoErrors();
         $this->post(route('settings.save'), ['upload_limit_mb' => 4])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('system_settings', ['id' => 1, 'upload_limit_mb' => 4]);
+        $this->actingAs($this->lead)->post(route('activity.team.save', $new), ['staff' => [$account->id]])
+            ->assertSessionHasNoErrors();
         $this->actingAs($account)->get(route('activity', $new))->assertOk();
         $this->post(route('document.submit', $new->stage('before')->documents()->first()), [
             'file' => UploadedFile::fake()->create('tidak-diizinkan.exe', 1),
@@ -504,7 +508,7 @@ class WorkflowTest extends TestCase
         $otherProgram = Program::create(['code' => '40.10', 'name' => 'Sumber Daya Alam']);
         $otherActivity = $this->activity($otherProgram, 'Kegiatan di program lain');
         $another = $this->activity($this->program, 'Kegiatan kedua');
-        $otherProgram->users()->attach($this->field);
+        $otherActivity->fieldTeam()->attach($this->field);
 
         $shared = [
             'number' => 1, 'path' => 'demo/bersama.pdf', 'filename' => 'bersama.pdf',
@@ -525,7 +529,8 @@ class WorkflowTest extends TestCase
         $this->assertModelExists($otherProgram);
         $this->assertModelExists($otherActivity);
         $this->assertModelExists($this->field);
-        $this->assertDatabaseHas('program_user', ['program_id' => $otherProgram->id, 'user_id' => $this->field->id]);
+        $this->assertDatabaseMissing('activity_user', ['activity_id' => $this->activity->id]);
+        $this->assertDatabaseHas('activity_user', ['activity_id' => $otherActivity->id, 'user_id' => $this->field->id]);
         Storage::disk('local')->assertExists($shared['path']);
         $this->get(route('document.download', $keptVersion))->assertOk()->assertDownload('bersama.pdf');
 
@@ -548,6 +553,7 @@ class WorkflowTest extends TestCase
         $this->post(route('activity.save', [$this->program, $activity]), ['name' => $activity->name, 'code' => 'HUT-02'])
             ->assertRedirect(route('activity', $activity));
         $this->get(route('activity', $activity))->assertOk()->assertSee('HUT-02')->assertDontSee('30.30');
+        $activity->fieldTeam()->attach($this->field);
 
         $other = Program::create(['name' => 'Program Pesisir']);
         $this->post(route('activity.create', $other), ['name' => 'Observasi Pesisir', 'code' => 'HUT-02'])->assertSessionHasNoErrors();
@@ -584,23 +590,22 @@ class WorkflowTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_lead_assigns_only_active_program_staff_per_activity_and_revocation_removes_proposals(): void
+    public function test_lead_assigns_active_staff_directly_and_can_revoke_activity_access(): void
     {
         $second = User::create(['name' => 'Staf Kedua', 'email' => 'kedua@akar.test', 'password' => 'TestPassword123!']);
         $inactive = User::create([
             'name' => 'Staf Nonaktif', 'email' => 'nonaktif@akar.test', 'password' => 'TestPassword123!', 'active' => false,
         ]);
-        $outside = User::create(['name' => 'Staf Program Lain', 'email' => 'luar@akar.test', 'password' => 'TestPassword123!']);
+        $outside = User::create(['name' => 'Staf Kegiatan Lain', 'email' => 'luar@akar.test', 'password' => 'TestPassword123!']);
         $other = Program::create(['name' => 'Program Lain']);
-        $other->users()->attach($outside);
         $otherActivity = $this->activity($other, 'Kegiatan luar');
+        $otherActivity->fieldTeam()->attach($outside);
         $anotherActivity = $this->activity($this->program, 'Kegiatan lain dalam program');
-        $this->program->users()->attach([$second->id, $inactive->id]);
-        $activity = $this->activity;
+        $activity = $this->activity($this->program, 'Kegiatan penugasan');
 
         $this->actingAs($this->lead)->get(route('activity.team', $activity))->assertOk()
-            ->assertSee($second->name)->assertDontSee($inactive->name)->assertDontSee($outside->name);
-        foreach ([$inactive, $outside, $this->lead] as $invalid) {
+            ->assertSee($second->name)->assertSee($outside->name)->assertDontSee($inactive->name);
+        foreach ([$inactive, $this->lead] as $invalid) {
             $this->post(route('activity.team.save', $activity), ['staff' => [$this->field->id, $invalid->id]])
                 ->assertSessionHasErrors('staff');
         }
@@ -609,6 +614,7 @@ class WorkflowTest extends TestCase
         $this->post(route('activity.team.save', $activity), ['staff' => [$this->field->id, $second->id]])
             ->assertRedirect(route('activity', $activity));
         $this->assertSame(2, $activity->fieldTeam()->count());
+        $this->assertDatabaseMissing('program_user', ['program_id' => $this->program->id, 'user_id' => $second->id]);
         $this->assertSame(0, $anotherActivity->fieldTeam()->count());
         $this->get(route('activity', $activity))->assertOk()->assertSee($second->name)->assertDontSee($inactive->name);
         $this->actingAs($this->field)->post(route('activity.team.save', $activity), ['staff' => []])->assertForbidden();
@@ -616,7 +622,12 @@ class WorkflowTest extends TestCase
             'scheduled_on' => '2027-01-09', 'scheduled_until' => '2027-01-09',
         ])->assertSessionHasNoErrors();
 
-        $this->actingAs($this->mel)->post(route('program.assign', $this->program), ['users' => [$this->lead->id, $second->id]])
+        $this->actingAs($this->mel)->post(route('program.assign', $this->program), ['users' => [$this->lead->id]])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('activity_user', [
+            'activity_id' => $activity->id, 'user_id' => $this->field->id, 'proposed_on' => '2027-01-09',
+        ]);
+        $this->actingAs($this->lead)->post(route('activity.team.save', $activity), ['staff' => [$second->id]])
             ->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('activity_user', ['activity_id' => $activity->id, 'user_id' => $this->field->id]);
         $this->actingAs($this->field)->get(route('activity.proposal', $activity))->assertNotFound();
@@ -626,13 +637,13 @@ class WorkflowTest extends TestCase
 
     public function test_proposals_stay_separate_until_the_lead_sets_an_official_schedule(): void
     {
-        $activity = $this->activity;
+        $activity = $this->activity($this->program, 'Kegiatan usulan jadwal');
         $dates = ['scheduled_on' => '2027-01-31', 'scheduled_until' => '2027-02-02'];
         $reversed = ['scheduled_on' => '2027-02-02', 'scheduled_until' => '2027-01-31'];
         $proposal = route('activity.proposal.save', $activity);
         $schedule = route('activity.schedule.save', $activity);
 
-        $this->actingAs($this->field)->post($proposal, $dates)->assertForbidden();
+        $this->actingAs($this->field)->post($proposal, $dates)->assertNotFound();
         $this->actingAs($this->lead)->post(route('activity.team.save', $activity), ['staff' => [$this->field->id]])
             ->assertSessionHasNoErrors();
         foreach ([$this->field, $this->manager, $this->mel] as $unauthorized) {
@@ -674,13 +685,99 @@ class WorkflowTest extends TestCase
         $this->assertSame('2027-02-03', $activity->scheduled_until->toDateString());
     }
 
+    public function test_managers_can_only_appoint_active_program_heads(): void
+    {
+        $inactive = User::create([
+            'name' => 'Kepala Nonaktif', 'email' => 'kepala-nonaktif@akar.test', 'password' => 'TestPassword123!',
+            'role' => Role::Lead, 'active' => false,
+        ]);
+
+        foreach ([$this->manager, $this->mel] as $manager) {
+            $this->actingAs($manager)->get(route('program.team', $this->program))->assertOk()
+                ->assertSee('Tentukan Kepala Program')->assertDontSee('Kepala Nonaktif');
+            foreach ([$inactive, $this->field] as $invalid) {
+                $this->post(route('program.assign', $this->program), ['users' => [$invalid->id]])->assertSessionHasErrors('users');
+            }
+            $this->post(route('program.assign', $this->program), ['users' => [$this->lead->id]])->assertSessionHasNoErrors();
+            $this->post(route('activity.team.save', $this->activity), ['staff' => [$this->field->id]])->assertForbidden();
+        }
+
+        $this->assertSame([$this->lead->id], $this->program->heads()->pluck('users.id')->all());
+        $this->assertDatabaseMissing('program_user', ['program_id' => $this->program->id, 'user_id' => $this->field->id]);
+    }
+
+    public function test_activity_assignment_limits_staff_lists_calendar_details_and_documents_in_the_same_program(): void
+    {
+        $unassigned = $this->activity($this->program, 'Pemantauan Rahasia');
+        $unassigned->update(['scheduled_on' => '2027-02-12']);
+        $this->activity->update(['scheduled_on' => '2027-02-11']);
+        $this->program->users()->attach($this->field);
+        $stage = $unassigned->stage('before');
+        $doc = $stage->documents()->create(['name' => 'Dokumentasi terbatas', 'kind' => 'program']);
+        $version = $doc->versions()->create([
+            'number' => 1, 'path' => 'uji/utama.pdf', 'filename' => 'utama.pdf',
+            'submitted_by' => $this->lead->id, 'submitter_name' => $this->lead->name,
+        ]);
+        $attachment = $version->attachments()->create(['path' => 'uji/lampiran.jpg', 'filename' => 'lampiran.jpg']);
+        Storage::disk('local')->put($version->path, 'dokumen privat');
+        Storage::disk('local')->put($attachment->path, 'lampiran privat');
+
+        $this->actingAs($this->field)->get(route('activities', ['program' => $this->program->id]))->assertOk()
+            ->assertSee($this->activity->name)->assertDontSee($unassigned->name);
+        $this->get(route('program', $this->program))->assertOk()->assertDontSee($unassigned->name);
+        $this->get(route('programs'))->assertOk()
+            ->assertViewHas('programs', fn ($programs) => $programs->items()[0]->activities_count === 1);
+        $this->get(route('dashboard', ['bulan' => '2027-02', 'program' => $this->program->id]))->assertOk()
+            ->assertDontSee($unassigned->name)
+            ->assertViewHas('agenda', fn (array $agenda) => $agenda['scheduled']->keys()->all() === ['2027-02-11']);
+        $this->get(route('activity', $this->activity))->assertOk()->assertSee('Usulkan jadwal');
+        $this->get(route('activity', $unassigned))->assertNotFound();
+        $this->post(route('activity.proposal.save', $unassigned), [
+            'scheduled_on' => '2027-02-12', 'scheduled_until' => '2027-02-12',
+        ])->assertNotFound();
+        $this->post(route('activity.lifecycle', [$unassigned, 'start']))->assertNotFound();
+        $this->post(route('stage.address', $stage), ['note' => 'Uji akses'])->assertNotFound();
+        $this->get(route('document.download', $version))->assertNotFound();
+        $this->get(route('document.download-attachment', $attachment))->assertNotFound();
+        $this->post(route('document.submit', $doc), ['file' => $this->pdf()])->assertNotFound();
+        $this->actingAs($this->lead)->get(route('document.download-attachment', $attachment))->assertOk();
+    }
+
+    public function test_activity_locations_are_editable_and_agenda_uses_the_short_location(): void
+    {
+        $this->actingAs($this->manager)->get(route('activity.new', $this->program))->assertOk()
+            ->assertSeeInOrder(['Lokasi kegiatan', 'Desa/Kelurahan', 'Kabupaten/Kota', 'Detail lokasi']);
+        $this->post(route('activity.create', $this->program), [
+            'code' => 'LOK-01', 'name' => 'Diskusi lapangan',
+            'village' => 'Desa Karang', 'regency' => 'Kabupaten Lebong', 'location' => 'Balai Pertemuan',
+        ])->assertSessionHasNoErrors();
+        $activity = $this->program->activities()->where('code', 'LOK-01')->firstOrFail();
+        $this->assertSame('Desa Karang', $activity->village);
+        $this->assertSame('Kabupaten Lebong', $activity->regency);
+        $this->assertSame('Balai Pertemuan', $activity->location);
+        $this->get(route('activity', $activity))->assertOk()->assertSee('Balai Pertemuan · Desa Karang, Kabupaten Lebong');
+        $this->get(route('activity.edit', [$this->program, $activity]))->assertOk()->assertSee('Desa Karang');
+        $this->post(route('activity.save', [$this->program, $activity]), [
+            'code' => $activity->code, 'name' => $activity->name, 'village' => 'Desa Baru',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('Desa Baru', $activity->refresh()->village);
+        $activity->update(['scheduled_on' => '2027-02-01']);
+        $this->activity->update(['location' => 'Lapangan lama', 'scheduled_on' => '2027-02-01']);
+        $this->get(route('activity', $this->activity))->assertOk()->assertSee('Lapangan lama');
+        $this->get(route('dashboard', ['bulan' => '2027-02']))->assertOk()
+            ->assertSee('Desa Baru, Kabupaten Lebong')->assertSee('Lapangan lama')->assertDontSee('Balai Pertemuan');
+    }
+
     private function createActivityWithDefaults(): Activity
     {
         $this->actingAs($this->manager)
             ->post(route('activity.create', $this->program), ['code' => 'BAWAAN-01', 'name' => 'Kegiatan dengan Dokumen Bawaan'])
             ->assertSessionHasNoErrors();
 
-        return $this->program->activities()->where('name', 'Kegiatan dengan Dokumen Bawaan')->firstOrFail();
+        $activity = $this->program->activities()->where('name', 'Kegiatan dengan Dokumen Bawaan')->firstOrFail();
+        $activity->fieldTeam()->attach($this->field);
+
+        return $activity;
     }
 
     private function photo(string $name): UploadedFile

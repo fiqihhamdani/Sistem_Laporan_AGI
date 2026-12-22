@@ -24,12 +24,31 @@
                     <x-field-error name="name" />
                 </div>
             </div>
-            <div class="entry-field">
-                <label for="activity-location">Lokasi</label>
-                <input id="activity-location" name="location" value="{{ old('location', $activity->location) }}" maxlength="180"
-                    @error('location') aria-invalid="true" aria-describedby="location-error" @enderror>
-                <x-field-error name="location" />
-            </div>
+            <fieldset class="activity-location-fields">
+                <legend>Lokasi kegiatan</legend>
+                <div class="form-grid entry-date-fields">
+                    <div class="entry-field">
+                        <label for="activity-village">Desa/Kelurahan</label>
+                        <input id="activity-village" name="village" value="{{ old('village', $activity->village) }}" maxlength="180"
+                            @error('village') aria-invalid="true" aria-describedby="village-error" @enderror>
+                        <x-field-error name="village" />
+                    </div>
+                    <div class="entry-field">
+                        <label for="activity-regency">Kabupaten/Kota</label>
+                        <input id="activity-regency" name="regency" value="{{ old('regency', $activity->regency) }}" maxlength="180"
+                            @error('regency') aria-invalid="true" aria-describedby="regency-error" @enderror>
+                        <x-field-error name="regency" />
+                    </div>
+                </div>
+                <div class="entry-field">
+                    <label for="activity-location">Detail lokasi</label>
+                    <input id="activity-location" name="location" value="{{ old('location', $activity->location) }}" maxlength="180"
+                        aria-describedby="{{ $errors->has('location') ? 'location-help location-error' : 'location-help' }}"
+                        @error('location') aria-invalid="true" @enderror>
+                    <small id="location-help" class="muted">Alamat, nama tempat, atau titik kumpul.</small>
+                    <x-field-error name="location" />
+                </div>
+            </fieldset>
             <div class="entry-field activity-deadline-field">
                 <label for="activity-deadline">Tenggat dokumen (opsional)</label>
                 <input id="activity-deadline" type="date" name="deadline" value="{{ old('deadline', $activity->deadline?->format('Y-m-d')) }}"

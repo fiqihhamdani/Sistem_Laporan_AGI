@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Activity extends Model
 {
-    protected $fillable = ['code', 'name', 'location', 'scheduled_on', 'scheduled_until', 'deadline', 'started_at', 'ended_at'];
+    protected $fillable = [
+        'code', 'name', 'location', 'village', 'regency', 'scheduled_on', 'scheduled_until', 'deadline', 'started_at', 'ended_at',
+    ];
 
     protected $casts = [
         'scheduled_on' => 'date', 'scheduled_until' => 'date', 'deadline' => 'date',
@@ -34,12 +37,29 @@ class Activity extends Model
 
     public function fieldTeam()
     {
-        return $this->belongsToMany(User::class)->withPivot('proposed_on', 'proposed_until');
+        return $this->belongsToMany(User::class)->withPivot('proposed_on', 'proposed_until', 'legacy_access');
     }
 
     public function activeFieldTeam()
     {
-        return $this->fieldTeam()->whereIn('users.id', $this->program->fieldStaff()->select('users.id'));
+        return $this->fieldTeam()->wherePivot('legacy_access', false)->activeWithRole(Role::Field);
+    }
+
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return match ($user->role) {
+            Role::Lead => $query->whereHas('program', fn (Builder $program) => $program->visibleTo($user)),
+            Role::Field => $query->whereHas('fieldTeam', fn (Builder $staff) => $staff
+                ->activeWithRole(Role::Field)->whereKey($user->id)),
+            default => $query,
+        };
+    }
+
+    public function locationLabel(bool $compact = false): string
+    {
+        $area = implode(', ', array_filter([$this->village, $this->regency], filled(...)));
+
+        return $compact && $area !== '' ? $area : implode(' · ', array_filter([$this->location, $area], filled(...)));
     }
 
     public function scheduleLabel(): string

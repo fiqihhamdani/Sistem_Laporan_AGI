@@ -36,7 +36,7 @@ Seeder membuat program Penguatan Organisasi Masyarakat Sipil dan Pengelolaan Sum
 | `lead@akar.test` | Kepala Program Kerja |
 | `field@akar.test` | Staf Lapangan |
 
-Kepala Program Kerja dan Staf Lapangan contoh ditugaskan ke program Penguatan Organisasi Masyarakat Sipil. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program, lalu sebagai Manager MEL.
+Kepala Program Kerja contoh ditunjuk untuk program Penguatan Organisasi Masyarakat Sipil. Staf Lapangan contoh ditugaskan pada tiga kegiatan dalam program tersebut. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program, lalu sebagai Manager MEL.
 
 Untuk instalasi tanpa data contoh, buat akun Manager MEL pertama melalui perintah interaktif ini. Manager MEL dapat membuat akun lain dari menu **Pengguna**.
 
@@ -69,7 +69,9 @@ Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan
 - Setiap kegiatan baru otomatis mendapat ToR, Undangan, dan PJUM pada tahap **Sebelum Kegiatan**, serta Absensi, Dokumentasi, dan Rencana Tindak Lanjut pada tahap **Sesudah Kegiatan**. Tim Keuangan memeriksa PJUM. Manager Program memeriksa dokumen bawaan lainnya dan dapat menambahkan persyaratan khusus. Daftar dan riwayat kegiatan yang sudah ada tetap berlaku.
 - Manager Program dapat menghapus program dan kegiatan dari halaman detail. Setelah konfirmasi, penghapusan mencakup dokumen, lampiran, dan riwayat terkait. Penghapusan program juga menghapus kegiatan dan penugasannya. Akun pengguna tetap tersedia.
 - Dokumentasi menerima 1–3 foto JPG per pengajuan. Untuk revisi, unggah kembali seluruh foto untuk versi baru. Rencana Tindak Lanjut mengharuskan tingkat urgensi (Rendah, Sedang, Tinggi, atau Mendesak) dan menerima catatan opsional. Urgensi dan foto disimpan per versi.
-- Manager MEL dan Manager Program mengatur akses tim dari halaman program.
+- Manager MEL dan Manager Program menunjuk Kepala Program Kerja. Kepala Program Kerja memilih akun Staf Lapangan aktif langsung dari detail kegiatan. Akses staf mengikuti penugasan per kegiatan.
+- Migrasi mempertahankan akses staf pada kegiatan yang sudah ada saat pembaruan. Penugasan eksplisit dan usulan sebelumnya tetap tersimpan. Menyimpan tim pada kegiatan lama menerapkan pilihan Kepala Program Kerja pada akses kegiatan itu.
+- Formulir kegiatan menyimpan Desa/Kelurahan, Kabupaten/Kota, dan detail lokasi secara terpisah. Kegiatan lama tetap menampilkan teks lokasi yang sudah tersimpan.
 - Tim mengajukan dokumen langsung. Pemeriksa ditentukan dari jenis dokumen. Manager MEL dapat membantu Manager Program menyetujui dokumen Program pada tahap Sebelum dan Sesudah Kegiatan. Dokumen Keuangan, termasuk PJUM, tetap diperiksa Tim Keuangan. Revisi menyimpan catatan dan pengajuan ulang membuat versi baru.
 - Masing-masing tahap memerlukan persetujuan Manager Program lalu Manager MEL. Tahap tanpa daftar dokumen tertahan sampai Manager Program menetapkan daftar atau menandai tahap tanpa dokumen. Tahap yang dikembalikan dengan dokumen mengharuskan pemeriksaan ulang atas dokumen yang dipilih. Tahap tanpa dokumen menggunakan catatan perbaikan dari tim.
 - Setelah tahap Sebelum Kegiatan disetujui, tim atau Manager Program dapat memulai kegiatan, lalu menandai akhir pelaksanaan untuk membuka tahap Sesudah Kegiatan. Kegiatan berstatus **Selesai** setelah persetujuan tahap Sesudah Kegiatan.

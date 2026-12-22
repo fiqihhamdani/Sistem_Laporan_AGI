@@ -153,6 +153,8 @@
     border-radius: 2px;
 }
 .activity-deadline-field { max-width: 19rem; }
+.activity-location-fields { display: grid; gap: .7rem; padding: .62rem .75rem .76rem; }
+.activity-location-detail { overflow-wrap: anywhere; }
 .entry-schedule-note, .activity-planning-context { font-size: var(--type-label); }
 .activity-planning-context {
     display: flex;

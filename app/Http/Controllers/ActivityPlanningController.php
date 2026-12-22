@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Role;
 use App\Models\Activity;
 use App\Models\Program;
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,10 +56,11 @@ class ActivityPlanningController extends Controller
     public function teamForm(Activity $activity)
     {
         $this->authorizePlanning('plan', $activity);
-        $staff = $activity->program->fieldStaff()->orderBy('users.name')->orderBy('users.id')->get();
-        $assigned = $activity->fieldTeam()->allRelatedIds()->all();
+        $staff = User::activeWithRole(Role::Field)->orderBy('name')->orderBy('id')->get();
+        $assigned = $activity->activeFieldTeam()->pluck('users.id')->all();
+        $hasLegacyAccess = $activity->fieldTeam()->wherePivot('legacy_access', true)->exists();
 
-        return view('activity-team', compact('activity', 'staff', 'assigned'));
+        return view('activity-team', compact('activity', 'staff', 'assigned', 'hasLegacyAccess'));
     }
 
     public function saveTeam(Request $request, Activity $activity)
@@ -68,12 +71,11 @@ class ActivityPlanningController extends Controller
                 'staff.*' => ['integer', 'min:1', 'distinct'],
             ]);
             $ids = $fields['staff'] ?? [];
-            $eligible = $locked->program->fieldStaff()->whereIn('users.id', $ids)
-                ->orderBy('users.id')->lockForUpdate()->pluck('users.id');
+            $eligible = User::activeWithRole(Role::Field)->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
             if ($eligible->count() !== count($ids)) {
-                throw ValidationException::withMessages(['staff' => 'Pilih Staf Lapangan aktif yang ditugaskan pada program ini.']);
+                throw ValidationException::withMessages(['staff' => 'Pilih akun Staf Lapangan yang aktif.']);
             }
-            $locked->fieldTeam()->sync($eligible->all());
+            $locked->fieldTeam()->syncWithPivotValues($eligible->all(), ['legacy_access' => false]);
         });
 
         return to_route('activity', $activity)->with('notice', 'Tim lapangan disimpan.');
@@ -89,7 +91,7 @@ class ActivityPlanningController extends Controller
 
     private function authorizePlanning(string $ability, Activity $activity): void
     {
-        Gate::authorize('view', $activity->program);
+        Gate::authorize('view', $activity);
         Gate::authorize($ability, $activity);
     }
 

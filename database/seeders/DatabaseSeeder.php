@@ -49,7 +49,7 @@ class DatabaseSeeder extends Seeder
             'description' => 'Pendampingan komunitas dalam pengelolaan hutan dan sumber daya alam.',
         ]);
         if ($first->wasRecentlyCreated) {
-            $first->users()->attach([$accounts['lead']->id, $accounts['field']->id]);
+            $first->users()->attach($accounts['lead']->id);
             $training = $this->activity($first, 'LAT-01', 'Pelatihan Manajemen Organisasi', 'Kota Bengkulu', 12);
             $before = $training->stage('before');
             $this->document($before, 'Kerangka Acuan Kegiatan', 'program', 'pending', $accounts);
@@ -68,6 +68,10 @@ class DatabaseSeeder extends Seeder
             $this->document($coordination->stage('before'), 'Rencana Biaya Pertemuan', 'finance', 'approved', $accounts);
             $coordination->stage('before')->decisions()->create(Workflow::actor($accounts['program']) + ['decision' => 'approve']);
             $coordination->stage('before')->update(['state' => 'mel']);
+
+            foreach ([$training, $evaluation, $coordination] as $activity) {
+                $activity->fieldTeam()->attach($accounts['field']->id);
+            }
         }
         if ($second->wasRecentlyCreated) {
             $visit = $this->activity($second, 'KUN-01', 'Kunjungan Lapangan Hutan Desa', 'Kabupaten Lebong', 8);

@@ -19,7 +19,7 @@ class Workflow
     {
         return DB::transaction(function () use ($activity, $action) {
             $locked = Activity::query()->lockForUpdate()->findOrFail($activity->id);
-            Gate::authorize('view', $locked->program);
+            Gate::authorize('view', $locked);
 
             return $action($locked);
         });

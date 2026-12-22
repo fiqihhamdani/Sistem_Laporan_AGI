@@ -3,7 +3,7 @@
     <div class="page-heading">
         <div><h1>{{ $program->name }}</h1>@if($program->description)<p class="muted">{{ $program->description }}</p>@endif</div>
         <div class="actions">
-            @can('assign', \App\Models\Program::class)<a class="button secondary" href="{{ route('program.team', $program) }}">Atur tim</a>@endcan
+            @can('assign', \App\Models\Program::class)<a class="button secondary" href="{{ route('program.team', $program) }}">Tentukan Kepala Program</a>@endcan
             @can('manage', \App\Models\Program::class)
                 <a class="button secondary" href="{{ route('program.edit', $program) }}">Ubah program</a>
                 <a class="button secondary destructive-link" href="{{ route('program.delete', $program) }}">Hapus program</a>
@@ -13,7 +13,7 @@
             @endcan
         </div>
     </div>
-    <div class="meta-bar"><strong>Tim program</strong><span>{{ $program->users->pluck('name')->join(', ') ?: 'Belum ada penugasan' }}</span></div>
+    <div class="meta-bar"><strong>Kepala Program Kerja</strong><span>{{ $program->heads->pluck('name')->join(', ') ?: 'Belum ditunjuk' }}</span></div>
     <section class="section">
         <div class="section-heading"><h2>Kegiatan program</h2><span class="total-label">{{ $activities->count() }} kegiatan</span></div>
         <div class="panel"><x-activity-list :activities="$activities" /></div>

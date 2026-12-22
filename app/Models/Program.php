@@ -20,17 +20,17 @@ class Program extends Model
         return $this->belongsToMany(User::class);
     }
 
-    public function fieldStaff()
+    public function heads()
     {
-        return $this->users()->where('users.role', Role::Field->value)->where('users.active', true);
+        return $this->users()->activeWithRole(Role::Lead);
     }
 
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        if ($user->role->isAssignedTeam()) {
-            return $query->whereHas('users', fn (Builder $users) => $users->whereKey($user->id));
-        }
-
-        return $query;
+        return match ($user->role) {
+            Role::Lead => $query->whereHas('heads', fn (Builder $heads) => $heads->whereKey($user->id)),
+            Role::Field => $query->whereHas('activities', fn (Builder $activities) => $activities->visibleTo($user)),
+            default => $query,
+        };
     }
 }

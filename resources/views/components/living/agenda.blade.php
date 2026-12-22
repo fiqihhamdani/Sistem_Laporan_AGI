@@ -9,7 +9,9 @@
         'days' => $month->daysInMonth,
         'events' => $scheduled->map(fn ($items) => $items->map(fn ($activity) => [
             'name' => $activity->name,
-            'context' => $activity->code.' · '.$activity->program->name.' · '.$activity->scheduleLabel().($activity->location ? ' · '.$activity->location : ''),
+            'context' => implode(' · ', array_filter([
+                $activity->code, $activity->program->name, $activity->scheduleLabel(), $activity->locationLabel(compact: true),
+            ], filled(...))),
             'url' => route('activity', $activity),
         ])->values()),
     ];
@@ -26,14 +28,14 @@
     <div data-calendar></div>
     <ul class="role-list" data-agenda-fallback>
         @forelse($scheduled->flatten(1)->unique('id') as $activity)
-            <li><a href="{{ route('activity', $activity) }}"><span>{{ $activity->name }}<small>{{ $activity->code }} · {{ $activity->scheduleLabel() }}</small></span><x-icon name="arrow" :size="15" /></a></li>
+            <li><a href="{{ route('activity', $activity) }}"><span>{{ $activity->name }}<small>{{ $activity->code }} · {{ $activity->scheduleLabel() }}@if($location = $activity->locationLabel(compact: true)) · {{ $location }}@endif</small></span><x-icon name="arrow" :size="15" /></a></li>
         @empty
             <li class="muted">Belum ada jadwal pada bulan ini.</li>
         @endforelse
     </ul>
     @if($nextActivity && $nextActivity->scheduled_on->format('Y-m') !== $data['month'])
         <ul class="role-list agenda-upcoming">
-            <li><a href="{{ route('activity', $nextActivity) }}"><span>{{ $nextActivity->name }}<small>{{ $nextActivity->code }} · Kegiatan terdekat · {{ $nextActivity->scheduleLabel() }}</small></span><x-icon name="arrow" :size="15" /></a></li>
+            <li><a href="{{ route('activity', $nextActivity) }}"><span>{{ $nextActivity->name }}<small>{{ $nextActivity->code }} · Kegiatan terdekat · {{ $nextActivity->scheduleLabel() }}@if($location = $nextActivity->locationLabel(compact: true)) · {{ $location }}@endif</small></span><x-icon name="arrow" :size="15" /></a></li>
         </ul>
     @endif
     @if($unscheduled->isNotEmpty())

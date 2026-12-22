@@ -25,7 +25,7 @@ class MonitoringController extends Controller
         $programOptions = Program::visibleTo($user)->orderBy('name')->orderBy('id')->get();
         $selectedProgram = $this->selectedProgram($request, $programOptions);
         $programs = $selectedProgram ? $programOptions->where('id', $selectedProgram->id) : $programOptions;
-        $programs->load('activities.stages.documents');
+        $programs->load(['activities' => fn ($activities) => $activities->visibleTo($user)->with('stages.documents')]);
 
         $role = $user->role;
         $activities = $programs->flatMap->activities;
@@ -213,9 +213,11 @@ class MonitoringController extends Controller
     public function programs(Request $request)
     {
         $search = trim($request->string('q')->limit(100)->toString());
-        $programs = Program::visibleTo($request->user())
+        $user = $request->user();
+        $programs = Program::visibleTo($user)
             ->when($search !== '', fn ($q) => $q->where('name', 'like', "%$search%"))
-            ->withCount('activities')->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
+            ->withCount(['activities' => fn ($activities) => $activities->visibleTo($user)])
+            ->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
 
         return view('programs', compact('programs', 'search'));
     }
@@ -223,13 +225,14 @@ class MonitoringController extends Controller
     public function activities(Request $request)
     {
         $search = trim($request->string('q')->limit(100)->toString());
-        $programs = Program::visibleTo($request->user())->orderBy('name')->orderBy('id')->get(['id', 'name']);
+        $user = $request->user();
+        $programs = Program::visibleTo($user)->orderBy('name')->orderBy('id')->get(['id', 'name']);
         $selectedProgram = $this->selectedProgram($request, $programs);
         $status = $request->query('status');
         $status = is_string($status) && isset(Activity::STATUSES[$status]) ? $status : null;
         $phase = $request->query('dokumen');
         $pendingPhase = in_array($phase, ['before', 'after'], true) ? $phase : null;
-        $activities = Activity::whereIn('program_id', $programs->modelKeys())
+        $activities = Activity::visibleTo($user)
             ->when($selectedProgram, fn ($query) => $query->whereBelongsTo($selectedProgram))
             ->when($status, fn ($query) => $query->withStatus($status))
             ->when($pendingPhase, fn ($query) => $query->whereHas('stages', fn ($stage) => $stage
@@ -242,10 +245,13 @@ class MonitoringController extends Controller
         return view('activities', compact('activities', 'search', 'programs', 'selectedProgram', 'status', 'pendingPhase'));
     }
 
-    public function program(Program $program)
+    public function program(Request $request, Program $program)
     {
         Gate::authorize('view', $program);
-        $program->load('activities.stages.documents', 'users');
+        $program->load([
+            'activities' => fn ($activities) => $activities->visibleTo($request->user())->with('stages.documents'),
+            'heads',
+        ]);
         $activities = $program->activities;
 
         return view('program', compact('program', 'activities'));
@@ -253,7 +259,7 @@ class MonitoringController extends Controller
 
     public function activity(Request $request, Activity $activity)
     {
-        Gate::authorize('view', $activity->program);
+        Gate::authorize('view', $activity);
         $activity->load('stages.decisions', 'stages.documents.versions.review', 'stages.documents.versions.attachments');
         $fieldTeam = $activity->activeFieldTeam()->orderBy('users.name')->orderBy('users.id')->get();
         $status = $activity->status();
