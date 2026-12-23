@@ -15,6 +15,12 @@
             @if($version->urgency_note)<p>{{ $version->urgency_note }}</p>@endif
         </div>
     @endif
+    @if($version->form_data)
+        <details class="version-form">
+            <summary>Lihat isi formulir</summary>
+            <x-document-form-summary :$document :entry="$version" />
+        </details>
+    @endif
     <section class="sheet-attachments" aria-label="Berkas yang diajukan">
         <h3>Berkas yang diajukan</h3>
         <ul>

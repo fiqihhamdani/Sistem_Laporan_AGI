@@ -11,11 +11,13 @@ use App\Models\DocumentVersionAttachment;
 use App\Models\Program;
 use App\Models\Stage;
 use App\Models\SystemSetting;
+use App\Services\DocumentForms;
 use App\Services\Workflow;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Throwable;
 
@@ -70,9 +72,27 @@ class WorkflowController extends Controller
     public function submit(Request $request, Document $document)
     {
         Gate::authorize('submit', $document);
+        $type = $document->submission_type;
+        $useForm = DocumentForms::schema($type) !== null
+            && ! ($type === Document::FIELD_NOTES && $request->input('format') === 'file');
+        $form = $useForm ? DocumentForms::validate($request, $type, $request->input('intent') === 'draft') : null;
+        if ($useForm && $request->input('intent') === 'draft') {
+            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document, $form) {
+                $doc = $this->openSubmission($activity, $document);
+                $doc->drafts()->updateOrCreate(['user_id' => $request->user()->id], ['form_data' => $form]);
+            });
+
+            $stage = $document->stage;
+
+            return redirect()->to(route('activity', ['activity' => $stage->activity_id, 'tahap' => $stage->phase]).'#dokumen-'.$document->id)
+                ->with('notice', 'Draf disimpan.');
+        }
+
         $limit = SystemSetting::uploadLimit() * 1024;
-        $rules = match ($document->submission_type) {
-            Document::PHOTOS => [
+        $rules = match (true) {
+            $useForm && $type === Document::REALIZATION => ['file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.$limit]],
+            $useForm => [],
+            $type === Document::PHOTOS => [
                 'photos' => ['required', 'array', 'list', 'max:'.Document::MAX_PHOTOS],
                 'photos.*' => ['required', 'file', 'mimetypes:image/jpeg', 'max:'.$limit],
             ],
@@ -80,23 +100,24 @@ class WorkflowController extends Controller
                 'file' => ['required', 'file', 'mimes:pdf,docx,xlsx,jpg,jpeg,png', 'max:'.$limit],
             ],
         };
-        if ($document->submission_type === Document::FOLLOW_UP) {
+        if ($type === Document::FOLLOW_UP) {
             $rules['urgency'] = ['required', Rule::enum(Urgency::class)];
             $rules['urgency_note'] = ['nullable', 'string', 'max:1000'];
         }
 
         $fields = $request->validate($rules);
-        $files = $fields['photos'] ?? [$fields['file']];
+        $files = $fields['photos'] ?? (isset($fields['file']) ? [$fields['file']] : []);
         $storedPaths = [];
         try {
-            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document, $fields, $files, &$storedPaths) {
-                $stage = $activity->stages()->findOrFail($document->stage_id);
-                $stage->setRelation('activity', $activity);
-                $doc = $stage->documents()->findOrFail($document->id);
-                $doc->setRelation('stage', $stage);
-                Workflow::require(Workflow::canSubmit($doc), 'Dokumen belum dapat diajukan pada tahap atau status ini.');
-
+            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document, $fields, $files, $form, &$storedPaths) {
+                $doc = $this->openSubmission($activity, $document);
                 $storedFiles = [];
+                if ($form !== null) {
+                    $path = 'document-versions/'.Str::uuid().'.txt';
+                    $storedPaths[] = $path;
+                    abort_unless(Storage::disk('local')->put($path, DocumentForms::snapshot($doc, $form)), 500, 'Salinan formulir gagal disimpan.');
+                    $storedFiles[] = ['path' => $path, 'filename' => 'Formulir-'.$doc->id.'.txt'];
+                }
                 foreach ($files as $file) {
                     $stored = $this->storeFile($file);
                     $storedPaths[] = $stored['path'];
@@ -108,11 +129,15 @@ class WorkflowController extends Controller
                     'number' => 1 + (int) $doc->versions()->reorder()->max('number'),
                     'submitted_by' => $request->user()->id,
                     'submitter_name' => $request->user()->name,
-                    'urgency' => $fields['urgency'] ?? null,
+                    'urgency' => $form !== null ? DocumentForms::highestUrgency($form) : ($fields['urgency'] ?? null),
                     'urgency_note' => $fields['urgency_note'] ?? null,
+                    'form_data' => $form,
                 ]);
                 $version->attachments()->createMany($storedFiles);
                 $doc->update(['state' => 'pending', 'revision_note' => null]);
+                if (DocumentForms::schema($doc->submission_type) !== null) {
+                    $doc->drafts()->where('user_id', $request->user()->id)->delete();
+                }
             });
         } catch (Throwable $exception) {
             if ($storedPaths !== []) {
@@ -122,6 +147,17 @@ class WorkflowController extends Controller
         }
 
         return back()->with('notice', 'Dokumen diajukan ke '.$document->reviewer()->label().'.');
+    }
+
+    private function openSubmission(Activity $activity, Document $document): Document
+    {
+        $stage = $activity->stages()->findOrFail($document->stage_id);
+        $stage->setRelation('activity', $activity);
+        $doc = $stage->documents()->findOrFail($document->id);
+        $doc->setRelation('stage', $stage);
+        Workflow::require(Workflow::canSubmit($doc), 'Dokumen belum dapat diajukan pada tahap atau status ini.');
+
+        return $doc;
     }
 
     private function storeFile(UploadedFile $file): array
@@ -199,7 +235,8 @@ class WorkflowController extends Controller
     {
         Gate::authorize('view', $stage->activity);
         $user = $request->user();
-        abort_unless(in_array($user->role, [Role::Program, Role::Mel], true), 403);
+        abort_unless(in_array($user->role, [Role::Program, Role::Mel], true)
+            || ($user->role === Role::Director && $stage->requires_director), 403);
         $fields = $request->validate([
             'decision' => ['required', Rule::in(['approve', 'return'])],
             'previous_decision' => ['required', 'integer'],
@@ -228,7 +265,12 @@ class WorkflowController extends Controller
             $stage->decisions()->create(Workflow::actor($user) + [
                 'decision' => $fields['decision'], 'note' => $fields['note'] ?? null, 'document_names' => $names,
             ]);
-            $stage->update(['state' => $returning ? 'returned' : ($user->role === Role::Program ? 'mel' : 'approved')]);
+            $next = match ($user->role) {
+                Role::Program => 'mel',
+                Role::Mel => $stage->requires_director ? 'director' : 'approved',
+                default => 'approved',
+            };
+            $stage->update(['state' => $returning ? 'returned' : $next]);
         });
 
         return back()->with('notice', $fields['decision'] === 'approve' ? 'Persetujuan tahap dicatat.' : 'Tahap dikembalikan untuk perbaikan.');

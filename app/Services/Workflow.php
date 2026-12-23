@@ -47,6 +47,7 @@ class Workflow
         return $stage->readyForFinal() && match ($user->role) {
             Role::Program => in_array($stage->state, ['open', 'returned'], true),
             Role::Mel => $stage->state === 'mel',
+            Role::Director => $stage->requires_director && $stage->state === 'director',
             default => false,
         };
     }

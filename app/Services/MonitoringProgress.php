@@ -10,6 +10,7 @@ class MonitoringProgress
         'documents' => 'Kelengkapan atau perbaikan dokumen',
         'program' => 'Menunggu Manager Program',
         'mel' => 'Menunggu Manager MEL',
+        'director' => 'Menunggu Direktur Eksekutif',
         'approved' => 'Persetujuan akhir selesai',
     ];
 
@@ -31,6 +32,7 @@ class MonitoringProgress
                         $position = match ($stage->state) {
                             'approved' => 'approved',
                             'mel' => 'mel',
+                            'director' => 'director',
                             default => $stage->readyForFinal() ? 'program' : 'documents',
                         };
                         $approvals[$position]++;

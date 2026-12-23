@@ -13,14 +13,20 @@
         $submitted = $stage->no_documents || ($stage->documents->isNotEmpty()
             && $stage->documents->every(fn ($document) => in_array($document->state, ['pending', 'approved'], true)));
         $checked = $approved || $stage->readyForFinal();
-        $programApproved = $approved || $stage->state === 'mel';
+        $programApproved = $approved || in_array($stage->state, ['mel', 'director'], true);
+        $melApproved = $approved || $stage->state === 'director';
 
-        return [
+        $items = [
             ['Pengajuan dokumen', $submitted || $approved, !$open, $url($stage, '#dokumen-heading')],
             ['Pemeriksaan dokumen', $checked, !$open || (!$submitted && !$stage->documents->contains('state', 'pending')), $url($stage, '#dokumen-heading')],
             ['Persetujuan Manager Program', $programApproved, !$open || !$checked, $url($stage, '#alur')],
-            ['Persetujuan Manager MEL', $approved, !$open || !$programApproved, $url($stage, '#alur')],
+            ['Persetujuan Manager MEL', $melApproved, !$open || !$programApproved, $url($stage, '#alur')],
         ];
+        if ($stage->requires_director) {
+            $items[] = ['Pengesahan Direktur Eksekutif', $approved, !$open || !$melApproved, $url($stage, '#alur')];
+        }
+
+        return $items;
     };
 
     $groups = [

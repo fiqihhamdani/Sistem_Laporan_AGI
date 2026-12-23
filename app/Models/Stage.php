@@ -6,11 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class Stage extends Model
 {
-    protected $fillable = ['phase', 'state', 'no_documents'];
+    protected $fillable = ['phase', 'state', 'no_documents', 'requires_director'];
 
-    protected $attributes = ['state' => 'open', 'no_documents' => false];
+    protected $attributes = ['state' => 'open', 'no_documents' => false, 'requires_director' => false];
 
-    protected $casts = ['no_documents' => 'boolean'];
+    protected $casts = ['no_documents' => 'boolean', 'requires_director' => 'boolean'];
 
     public function activity()
     {
@@ -71,7 +71,10 @@ class Stage extends Model
             return 'Persetujuan akhir selesai';
         }
         if ($this->state === 'mel') {
-            return 'Menunggu persetujuan akhir Manager MEL';
+            return $this->requires_director ? 'Menunggu persetujuan Manager MEL' : 'Menunggu persetujuan akhir Manager MEL';
+        }
+        if ($this->state === 'director') {
+            return 'Menunggu pengesahan Direktur Eksekutif';
         }
         if ($this->readyForFinal()) {
             return 'Menunggu persetujuan akhir Manager Program';

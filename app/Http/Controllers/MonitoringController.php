@@ -40,7 +40,7 @@ class MonitoringController extends Controller
             $tracked = $activities->flatMap->stages->flatMap->documents->filter(
                 fn (Document $document) => $role === Role::Finance
                     ? $document->reviewer() === Role::Finance
-                    : $document->submission_type === Document::FOLLOW_UP,
+                    : in_array($document->submission_type, [Document::FOLLOW_UP, Document::RESULTS], true),
             );
             (new Collection($tracked->all()))->load('latestVersion');
         }
@@ -65,7 +65,8 @@ class MonitoringController extends Controller
                                 $finance[] = [$program, $activity, $stage, $document];
                             }
                         }
-                        if ($tracksUrgency && $document->submission_type === Document::FOLLOW_UP && ($level = $document->latestVersion?->urgency)) {
+                        if ($tracksUrgency && in_array($document->submission_type, [Document::FOLLOW_UP, Document::RESULTS], true)
+                            && ($level = $document->latestVersion?->urgency)) {
                             $urgencyCounts[$level->value]++;
                             $followUps[] = [$activity, $stage, $document, $level];
                         }
@@ -76,7 +77,8 @@ class MonitoringController extends Controller
 
                     $monitorAll = $user->role === Role::Director;
                     if (Workflow::canDecide($user, $stage) || ($monitorAll && $stage->readyForFinal())) {
-                        $tasks[] = [$program, $activity, $stage, 'Persetujuan akhir tahap', $stage->statusLabel(), $activity->deadline, null];
+                        $tasks[] = [$program, $activity, $stage, $stage->state === 'director' ? 'Pengesahan tahap' : 'Persetujuan akhir tahap',
+                            $stage->statusLabel(), $activity->deadline, null];
                     }
                     if ($stage->documents->isEmpty() && ! $stage->no_documents && ($monitorAll || $user->role === Role::Program)) {
                         $tasks[] = [$program, $activity, $stage, 'Tetapkan dokumen wajib', 'Manager Program', $activity->deadline, null];
@@ -266,6 +268,9 @@ class MonitoringController extends Controller
         $phase = $request->query('tahap', $activity->ended_at ? 'after' : 'before') === 'after' ? 'after' : 'before';
         $stage = $activity->stage($phase);
         $stage->setRelation('activity', $activity);
+        if ($request->user()->role->isAssignedTeam()) {
+            $stage->documents->load(['drafts' => fn ($drafts) => $drafts->where('user_id', $request->user()->id)]);
+        }
         foreach ($stage->documents as $document) {
             $document->setRelation('stage', $stage);
         }

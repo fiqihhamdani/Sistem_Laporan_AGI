@@ -17,6 +17,14 @@ class Document extends Model
 
     public const FOLLOW_UP = 'follow_up';
 
+    public const ITINERARY = 'itinerary';
+
+    public const RESULTS = 'results';
+
+    public const FIELD_NOTES = 'field_notes';
+
+    public const REALIZATION = 'realization';
+
     public const MAX_PHOTOS = 3;
 
     public const STATUSES = [
@@ -39,6 +47,11 @@ class Document extends Model
     public function latestVersion()
     {
         return $this->hasOne(DocumentVersion::class)->latestOfMany('number');
+    }
+
+    public function drafts()
+    {
+        return $this->hasMany(DocumentDraft::class);
     }
 
     public function reviewer(): Role

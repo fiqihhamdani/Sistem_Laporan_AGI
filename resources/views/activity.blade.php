@@ -83,6 +83,7 @@
                         $canReturn = $canApprove && $user->can('review', $document);
                         $version = $document->versions->first();
                         $failedUpload = $errors->any() && old('_upload_document') === (string) $document->id;
+                        $formSchema = \App\Services\DocumentForms::schema($document->submission_type);
                     @endphp
                     <details id="dokumen-{{ $document->id }}" class="document" @if($failedUpload) open @endif>
                         <summary>
@@ -103,7 +104,7 @@
                                     <small class="revision-preview">{{ \Illuminate\Support\Str::limit($document->revision_note, 105) }}</small>
                                 @endif
                             </span>
-                            <x-status :state="$document->state" :label="\App\Models\Document::STATUSES[$document->state]" />
+                            <x-status :state="$document->state" :label="$formSchema && $document->state === 'missing' ? 'Belum Diajukan' : \App\Models\Document::STATUSES[$document->state]" />
                             <x-icon name="down" :size="17" />
                         </summary>
                         <div class="details-body doc-body">
@@ -116,10 +117,14 @@
                                 <div><dt>Tenggat</dt><dd>{{ ($document->deadline ?? $activity->deadline)?->translatedFormat('d F Y') ?? '—' }}</dd></div>
                             </dl>
                             @if($document->revision_note)<div class="revision-note"><strong>{{ $document->name }} perlu direvisi</strong><p>{{ $document->revision_note }}</p></div>@endif
-                            @if($canUpload)
+                            @if($canUpload && $formSchema)
+                                <x-document-form :$document :$formSchema :$activity :$version :$failedUpload :$uploadLimit :$fieldTeam />
+                            @endif
+                            @if($canUpload && (!$formSchema || $document->submission_type === \App\Models\Document::FIELD_NOTES))
                                 <form class="inline-form" method="post" enctype="multipart/form-data" action="{{ route('document.submit', $document) }}">
                                     @csrf
                                     <input type="hidden" name="_upload_document" value="{{ $document->id }}">
+                                    @if($formSchema)<input type="hidden" name="format" value="file">@endif
                                     @if($document->submission_type === \App\Models\Document::PHOTOS)
                                         <label>
                                             Pilih 1–{{ \App\Models\Document::MAX_PHOTOS }} foto JPG
@@ -144,7 +149,9 @@
                                             </label>
                                         </div>
                                     @endif
-                                    <button class="button primary">{{ $document->state === 'revision' ? 'Ajukan ulang dokumen' : 'Ajukan dokumen' }}</button>
+                                    <button @class(['button', 'primary' => !$formSchema, 'secondary' => $formSchema])>
+                                        {{ $formSchema ? 'Ajukan file notulensi' : ($document->state === 'revision' ? 'Ajukan ulang dokumen' : 'Ajukan dokumen') }}
+                                    </button>
                                 </form>
                             @endif
                             @if($canApprove)
@@ -167,6 +174,12 @@
                                             @foreach($entry->attachments as $attachment)
                                                 <a class="text-link" href="{{ route('document.download-attachment', $attachment) }}"><x-icon name="download" :size="16" /> {{ $attachment->filename }}</a>
                                             @endforeach
+                                            @if($entry->form_data)
+                                                <details class="version-form">
+                                                    <summary>Lihat isi formulir</summary>
+                                                    <x-document-form-summary :$document :entry="$entry" />
+                                                </details>
+                                            @endif
                                             <small>{{ $entry->submitter_name }} · {{ $entry->created_at->translatedFormat('d M Y, H:i') }} WIB</small>
                                             @if($entry->urgency)
                                                 <strong>Tingkat urgensi · {{ $entry->urgency->label() }}</strong>
@@ -216,8 +229,8 @@
             <div class="stage-panel">
                 <x-progress :stage="$stage" />
                 <ol class="steps">
-                    @php $programApproved = in_array($stage->state, ['mel', 'approved'], true); @endphp
-                    @php $melApproved = $stage->state === 'approved'; @endphp
+                    @php $programApproved = in_array($stage->state, ['mel', 'director', 'approved'], true); @endphp
+                    @php $melApproved = in_array($stage->state, ['director', 'approved'], true); @endphp
                     <li @class(['step', 'complete' => $programApproved, 'current' => !$programApproved && $stage->readyForFinal()])>
                         <span class="step-marker">@if($programApproved)<x-icon name="check" :size="15" />@else 1 @endif</span>
                         <div><strong>Manager Program</strong><small>{{ $programApproved ? 'Disetujui' : ($stage->readyForFinal() ? 'Menunggu keputusan' : 'Menunggu kelengkapan tahap') }}</small></div>
@@ -226,12 +239,18 @@
                         <span class="step-marker">@if($melApproved)<x-icon name="check" :size="15" />@else 2 @endif</span>
                         <div><strong>Manager MEL</strong><small>{{ $melApproved ? 'Disetujui' : ($stage->state === 'mel' ? 'Menunggu keputusan' : 'Menunggu Manager Program') }}</small></div>
                     </li>
+                    @if($stage->requires_director)
+                        <li @class(['step', 'complete' => $stage->state === 'approved', 'current' => $stage->state === 'director'])>
+                            <span class="step-marker">@if($stage->state === 'approved')<x-icon name="check" :size="15" />@else 3 @endif</span>
+                            <div><strong>Direktur Eksekutif</strong><small>{{ $stage->state === 'approved' ? 'Disahkan' : ($melApproved ? 'Menunggu pengesahan' : 'Menunggu Manager MEL') }}</small></div>
+                        </li>
+                    @endif
                 </ol>
                 @if($canDecide)
                     <form method="post" action="{{ route('stage.decide', $stage) }}" class="stage-approve">
                         @csrf
                         <input type="hidden" name="previous_decision" value="{{ $stage->decisions->first()?->id ?? 0 }}">
-                        <button class="button primary" name="decision" value="approve"><x-icon name="check" :size="18" /> Setujui tahap</button>
+                        <button class="button primary" name="decision" value="approve"><x-icon name="check" :size="18" /> {{ $stage->state === 'director' ? 'Sahkan tahap' : 'Setujui tahap' }}</button>
                     </form>
                     <details class="return-panel">
                         <summary>Kembalikan tahap <x-icon name="down" :size="16" /></summary>
@@ -265,7 +284,7 @@
                         @forelse($stage->decisions as $decision)
                             <li>
                                 <strong>{{ match($decision->decision) {'approve' => 'Menyetujui tahap', 'return' => 'Mengembalikan tahap', default => 'Mengajukan ulang tahap'} }}</strong>
-                                <span>{{ $decision->actor_name }} · {{ $decision->actor_role->label() }}</span>
+                                <span>{{ $decision->actor_name }} · {{ $decision->actor_role === \App\Enums\Role::Director ? 'Direktur Eksekutif' : $decision->actor_role->label() }}</span>
                                 <small>{{ $decision->created_at->translatedFormat('d M Y, H:i') }} WIB</small>
                                 @if($decision->document_names)<span>{{ implode(', ', $decision->document_names) }}</span>@endif
                                 @if($decision->note)<p>{{ $decision->note }}</p>@endif

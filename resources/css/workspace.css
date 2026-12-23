@@ -21,7 +21,7 @@
     margin-top: .75rem;
     border-top: 2px solid var(--earth);
 }
-.living-dashboard .monitoring .approval-bars { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem 1rem; }
+.living-dashboard .monitoring .approval-bars { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem 1rem; }
 .living-dashboard .monitoring .approval-bars dt { min-height: 2em; }
 .living-dashboard .monitoring .approval-bars dd strong { min-width: fit-content; }
 .living-dashboard .monitoring :is(.monitoring-status,.monitoring-documents,.monitoring-approvals) h3 {
@@ -155,6 +155,19 @@
 .activity-deadline-field { max-width: 19rem; }
 .activity-location-fields { display: grid; gap: .7rem; padding: .62rem .75rem .76rem; }
 .activity-location-detail { overflow-wrap: anywhere; }
+.report-fields { display: grid; gap: .65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.report-fields .entry-field:has(textarea) { grid-column: 1 / -1; }
+.report-group { display: grid; gap: .5rem; }
+.report-group h4, .report-summary h4 { margin: 0; color: var(--deep-forest); font-size: var(--type-label); }
+.report-group > .button { justify-self: start; }
+.report-row { background: var(--paper); padding: .6rem; }
+.report-row .button { margin-top: .55rem; }
+.report-group .button { min-height: 44px; }
+.report-summary { padding: .65rem 0; overflow-wrap: anywhere; font-size: var(--type-label); }
+.report-summary dt { font-weight: 650; }
+.report-summary dd { white-space: pre-wrap; margin-bottom: .4rem; }
+.version-form summary { padding-block: .4rem; }
+.document .version-form > summary { display: list-item; }
 .entry-schedule-note, .activity-planning-context { font-size: var(--type-label); }
 .activity-planning-context {
     display: flex;
@@ -229,7 +242,7 @@
     .living-dashboard .monitoring .approval-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 570px) {
-    .entry-fields, .entry-date-fields.form-grid { grid-template-columns: minmax(0, 1fr); }
+    .entry-fields, .entry-date-fields.form-grid, .report-fields { grid-template-columns: minmax(0, 1fr); }
     .activity-entry-heading .back-link { align-items: center; min-height: 44px; margin-bottom: .18rem; }
     .activity-entry-form .entry-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); }
     .activity-deadline-field { max-width: none; }

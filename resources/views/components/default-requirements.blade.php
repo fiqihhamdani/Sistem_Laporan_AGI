@@ -11,14 +11,21 @@
             <h3>{{ $phase === 'before' ? 'Sebelum Kegiatan' : 'Sesudah Kegiatan' }}</h3>
             <ul>
                 @foreach($requirements as $requirement)
+                    @php $type = $requirement['submission_type'] ?? null; @endphp
                     <li>
                         <span>{{ $requirement['name'] }}</span>
-                        @if($requirement['kind'] === 'finance')
+                        @if($type === \App\Models\Document::REALIZATION)
+                            <small>Form + bukti · Tim Keuangan</small>
+                        @elseif($requirement['kind'] === 'finance')
                             <small>Verifikasi Tim Keuangan</small>
-                        @elseif(($requirement['submission_type'] ?? null) === \App\Models\Document::PHOTOS)
+                        @elseif($type === \App\Models\Document::PHOTOS)
                             <small>Maks. {{ \App\Models\Document::MAX_PHOTOS }} foto JPG</small>
-                        @elseif(($requirement['submission_type'] ?? null) === \App\Models\Document::FOLLOW_UP)
-                            <small>Wajib pilih urgensi</small>
+                        @elseif($type === \App\Models\Document::FIELD_NOTES)
+                            <small>Isi form atau unggah file</small>
+                        @elseif(\App\Services\DocumentForms::schema($type))
+                            <small>Isi form</small>
+                        @else
+                            <small>Unggah file</small>
                         @endif
                     </li>
                 @endforeach

@@ -25,11 +25,13 @@
             <tbody>
                 @forelse($queue as [$program, $activity, $stage, $title, $owner, $deadline, $document])
                     @php
+                        $form = \App\Services\DocumentForms::schema($document?->submission_type);
                         $action = match (true) {
+                            !$document && $stage->state === 'director' && auth()->user()->role === \App\Enums\Role::Director => 'Sahkan',
                             auth()->user()->role === \App\Enums\Role::Director => 'Lihat',
                             $document?->state === 'pending' => 'Periksa',
                             $document?->state === 'revision' => 'Revisi',
-                            $document?->state === 'missing' => 'Unggah',
+                            $document?->state === 'missing' => $form ? 'Isi form' : 'Unggah',
                             default => 'Tinjau',
                         };
                         $detailUrl = route('activity', ['activity' => $activity, 'tahap' => $stage->phase])
@@ -41,7 +43,7 @@
                             <div class="task-title"><span class="file-icon"><x-icon :name="$document ? 'file' : 'clock'" :size="18" /></span>
                             <span><strong>{{ $title }}</strong>
                                 @if($document)
-                                    <x-status :state="$document->state" :label="\App\Models\Document::STATUSES[$document->state]" />
+                                    <x-status :state="$document->state" :label="$form && $document->state === 'missing' ? 'Belum Diajukan' : \App\Models\Document::STATUSES[$document->state]" />
                                 @else
                                     <small>{{ $stage->label() }}</small>
                                 @endif

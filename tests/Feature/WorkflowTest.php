@@ -256,7 +256,7 @@ class WorkflowTest extends TestCase
         $this->actingAs($this->lead)->post(route('activity.team.save', $new), ['staff' => [$account->id]])
             ->assertSessionHasNoErrors();
         $this->actingAs($account)->get(route('activity', $new))->assertOk();
-        $this->post(route('document.submit', $new->stage('before')->documents()->first()), [
+        $this->post(route('document.submit', $new->stage('before')->documents()->where('name', 'ToR')->firstOrFail()), [
             'file' => UploadedFile::fake()->create('tidak-diizinkan.exe', 1),
         ])->assertSessionHasErrors('file');
     }
@@ -268,8 +268,9 @@ class WorkflowTest extends TestCase
             ->assertSeeInOrder(['ToR', 'Undangan', 'PJUM', 'Verifikasi Tim Keuangan']);
         $activity = $this->createActivityWithDefaults();
 
-        $this->assertSame(['ToR', 'Undangan', 'PJUM'], $activity->stage('before')->documents->pluck('name')->all());
-        $this->assertSame(['Absensi', 'Dokumentasi', 'Rencana Tindak Lanjut'], $activity->stage('after')->documents->pluck('name')->all());
+        $this->assertSame(['Itinerary', 'ToR', 'Undangan', 'PJUM'], $activity->stage('before')->documents->pluck('name')->all());
+        $this->assertSame(['Laporan Hasil Kegiatan', 'Absensi', 'Dokumentasi', 'Catatan Lapangan atau Notulensi', 'Realisasi Biaya dan Bukti'],
+            $activity->stage('after')->documents->pluck('name')->all());
 
         $pjum = $activity->stage('before')->documents->firstWhere('name', 'PJUM');
         $this->upload($this->field, $pjum)->assertSessionHasNoErrors();
@@ -278,8 +279,90 @@ class WorkflowTest extends TestCase
 
         $this->actingAs($this->manager)->post(route('activity.save', [$this->program, $activity]), ['code' => $activity->code, 'name' => 'Nama Baru'])
             ->assertSessionHasNoErrors();
-        $this->assertSame(3, $activity->stage('before')->documents()->count());
+        $this->assertSame(4, $activity->stage('before')->documents()->count());
         $this->assertSame(0, $this->activity->stage('before')->documents()->count());
+    }
+
+    public function test_new_reporting_workflow_requires_director_and_reviewed_financial_evidence(): void
+    {
+        $activity = $this->createActivityWithDefaults();
+        $before = $activity->stage('before');
+        $after = $activity->stage('after');
+        $itinerary = $before->documents->firstWhere('submission_type', Document::ITINERARY);
+        $itineraryRoute = route('document.submit', $itinerary);
+        $beforeUrl = route('activity', ['activity' => $activity, 'tahap' => 'before']);
+        $this->actingAs($this->field)->get($beforeUrl)->assertOk()->assertSee('Tanggal berangkat');
+        $this->post($itineraryRoute, ['intent' => 'draft', 'form_data' => ['roles' => 'Catatan draf milik staf.']])
+            ->assertSessionHas('notice', 'Draf disimpan.');
+        $this->assertCount(0, $itinerary->versions);
+        $this->actingAs($this->lead)->get($beforeUrl)->assertOk()->assertDontSee('Catatan draf milik staf.');
+        $this->actingAs($this->field)->get($beforeUrl)->assertOk()->assertSee('Catatan draf milik staf.');
+
+        $plan = [
+            'kind' => 'Kunjungan lapangan', 'departure' => '2027-02-10', 'return' => '2027-02-11', 'roles' => 'Staf mencatat hasil.',
+            'agenda' => [['date' => '2027-02-10', 'time' => '09.00', 'place' => 'Balai Desa', 'action' => 'Diskusi warga']],
+        ];
+        $this->post($itineraryRoute, ['form_data' => [...$plan, 'return' => '2027-02-09']])
+            ->assertSessionHasErrors('form_data.return');
+        $this->post($itineraryRoute, ['form_data' => $plan])->assertSessionHasNoErrors();
+        $this->assertSame(0, $itinerary->drafts()->count());
+        $this->assertSame('Diskusi warga', $itinerary->versions()->firstOrFail()->form_data['agenda'][0]['action']);
+        $tor = $before->documents->firstWhere('name', 'ToR');
+        $this->post(route('document.submit', $tor), ['form_data' => $plan])->assertSessionHasErrors('file');
+        foreach ($before->documents->where('id', '!=', $itinerary->id) as $document) {
+            $this->upload($this->field, $document)->assertSessionHasNoErrors();
+        }
+        foreach ($before->documents as $document) {
+            $this->review($document->kind === 'finance' ? $this->finance : $this->manager, $document)->assertSessionHasNoErrors();
+        }
+        $this->decide($this->director, $before)->assertSessionHasErrors('workflow');
+        $this->decide($this->manager, $before)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $before)->assertSessionHasNoErrors();
+        $this->assertSame('director', $before->refresh()->state);
+        $this->actingAs($this->director)->get(route('dashboard'))->assertOk()->assertSee('Pengesahan tahap');
+        $this->get($beforeUrl)->assertOk()->assertSee('Sahkan tahap');
+        $this->actingAs($this->field)->post(route('activity.lifecycle', [$activity, 'start']))->assertSessionHasErrors('workflow');
+        $this->decide($this->director, $before)->assertSessionHasNoErrors();
+        $this->actingAs($this->field)->post(route('activity.lifecycle', [$activity, 'start']))->assertSessionHasNoErrors();
+        $this->post(route('activity.lifecycle', [$activity, 'end']))->assertSessionHasNoErrors();
+
+        $report = $after->documents->firstWhere('submission_type', Document::RESULTS);
+        $this->post(route('document.submit', $report), ['form_data' => [
+            'women' => 9, 'men' => 6, 'summary' => 'Pemetaan bersama warga.',
+            'results' => [['target' => 'Tiga titik', 'actual' => 'Dua titik', 'status' => 'partial']],
+            'follow_ups' => [['action' => 'Pemetaan lanjutan', 'owner' => 'Koordinator', 'due' => '2027-02-20', 'urgency' => 'high']],
+        ]])->assertSessionHasNoErrors();
+        $this->assertSame(Urgency::High, $report->versions()->firstOrFail()->urgency);
+        $notes = $after->documents->firstWhere('submission_type', Document::FIELD_NOTES);
+        $notesRoute = route('document.submit', $notes);
+        $this->post($notesRoute, ['form_data' => [
+            'observations' => [['date' => '2027-02-10', 'time' => '10.00', 'fact' => 'Tim mencatat hasil pemetaan.']],
+        ]])->assertSessionHasNoErrors();
+        $this->review($this->manager, $notes, 'return', 'Lampirkan notulensi yang ditandatangani.')->assertSessionHasNoErrors();
+        $this->actingAs($this->field)->post($notesRoute, ['format' => 'file', 'file' => $this->pdf()])->assertSessionHasNoErrors();
+        $this->assertSame(2, $notes->versions()->count());
+        $photos = $after->documents->firstWhere('submission_type', Document::PHOTOS);
+        $this->post(route('document.submit', $photos), ['photos' => [$this->photo('dokumentasi.jpg')]])->assertSessionHasNoErrors();
+        $this->upload($this->field, $after->documents->firstWhere('name', 'Absensi'))->assertSessionHasNoErrors();
+
+        $realization = $after->documents->firstWhere('submission_type', Document::REALIZATION);
+        $cost = ['form_data' => ['costs' => [['item' => 'Transportasi', 'budget' => 500000, 'actual' => 450000]]]];
+        $this->post(route('document.submit', $realization), $cost)->assertSessionHasErrors('file');
+        $this->post(route('document.submit', $realization), $cost + ['file' => $this->pdf()])->assertSessionHasNoErrors();
+        $proof = $realization->versions()->firstOrFail()->attachments()->firstOrFail();
+        $this->review($this->manager, $realization)->assertForbidden();
+        $this->actingAs($this->finance)->get(route('document.download-attachment', $proof))->assertOk();
+        $this->get(route('activity', $activity))->assertOk()->assertSee('Rp50.000');
+        $this->decide($this->manager, $after)->assertSessionHasErrors('workflow');
+        $this->review($this->finance, $realization)->assertSessionHasNoErrors();
+        foreach ($after->documents->where('id', '!=', $realization->id) as $document) {
+            $this->review($this->manager, $document)->assertSessionHasNoErrors();
+        }
+        $this->decide($this->manager, $after)->assertSessionHasNoErrors();
+        $this->decide($this->mel, $after)->assertSessionHasNoErrors();
+        $this->assertSame('reporting', $activity->fresh()->status());
+        $this->decide($this->director, $after)->assertSessionHasNoErrors();
+        $this->assertSame('done', $activity->fresh()->status());
     }
 
     public function test_photo_submission_validates_jpeg_count_and_keeps_attachments_private_across_revisions(): void
@@ -325,9 +408,11 @@ class WorkflowTest extends TestCase
 
     public function test_follow_up_requires_urgency_and_shows_versioned_notes_to_evaluators(): void
     {
-        $activity = $this->createActivityWithDefaults();
+        $activity = $this->activity;
         $activity->update(['started_at' => now()->subHour(), 'ended_at' => now()]);
-        $doc = $activity->stage('after')->documents->firstWhere('name', 'Rencana Tindak Lanjut');
+        $doc = $activity->stage('after')->documents()->create([
+            'name' => 'Rencana Tindak Lanjut', 'kind' => 'program', 'submission_type' => Document::FOLLOW_UP,
+        ]);
         $uploadUrl = route('document.submit', $doc);
         $viewUrl = route('activity', ['activity' => $activity, 'tahap' => 'after']);
 
@@ -377,14 +462,14 @@ class WorkflowTest extends TestCase
         $charts = $response->viewData('visualization');
         $this->assertSame(['approved' => 1, 'total' => 2], $charts['documents']['before']);
         $this->assertSame(['approved' => 1, 'total' => 2], $charts['documents']['after']);
-        $this->assertSame(['documents' => 1, 'program' => 1, 'mel' => 1, 'approved' => 1], $charts['approvals']);
+        $this->assertSame(['documents' => 1, 'program' => 1, 'mel' => 1, 'director' => 0, 'approved' => 1], $charts['approvals']);
         $this->assertSame(2, $charts['programs']->first()->statusCounts['held']);
         $this->assertSame(1, $charts['programs']->last()->statusCounts['reporting']);
 
         $filtered = $this->get(route('dashboard', ['program' => $other->id]))->assertOk()->viewData('visualization');
         $this->assertSame([$other->id], array_values($filtered['programs']->modelKeys()));
         $this->assertSame(['approved' => 1, 'total' => 1], $filtered['documents']['after']);
-        $this->assertSame(['documents' => 0, 'program' => 0, 'mel' => 1, 'approved' => 1], $filtered['approvals']);
+        $this->assertSame(['documents' => 0, 'program' => 0, 'mel' => 1, 'director' => 0, 'approved' => 1], $filtered['approvals']);
     }
 
     public function test_monitoring_charts_follow_role_and_program_access(): void

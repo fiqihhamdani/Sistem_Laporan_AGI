@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class DocumentVersion extends Model
 {
-    protected $fillable = ['number', 'path', 'filename', 'submitted_by', 'submitter_name', 'urgency', 'urgency_note'];
+    protected $fillable = ['number', 'path', 'filename', 'submitted_by', 'submitter_name', 'urgency', 'urgency_note', 'form_data'];
 
-    protected $casts = ['urgency' => Urgency::class];
+    protected $casts = ['urgency' => Urgency::class, 'form_data' => 'array'];
 
     public function attachments()
     {

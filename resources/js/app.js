@@ -124,6 +124,40 @@ document.addEventListener('submit', (event) => {
     }
 });
 
+for (const group of document.querySelectorAll('[data-report-group]')) {
+    const rows = group.querySelector('[data-report-rows]');
+    const template = group.querySelector('template');
+    const add = group.querySelector('[data-report-add]');
+    let nextIndex = Number(group.dataset.nextRow);
+
+    const updateActions = () => {
+        add.hidden = false;
+        add.disabled = rows.children.length >= 30;
+        for (const remove of rows.querySelectorAll('[data-report-remove]')) {
+            remove.hidden = rows.children.length === 1;
+        }
+    };
+
+    add.addEventListener('click', () => {
+        const row = template.content.firstElementChild.cloneNode(true);
+        for (const field of row.querySelectorAll('[name]')) {
+            field.name = field.name.replace('__index__', String(nextIndex));
+        }
+        nextIndex++;
+        rows.append(row);
+        updateActions();
+        row.querySelector('input, select, textarea').focus();
+    });
+    rows.addEventListener('click', (event) => {
+        const remove = event.target.closest('[data-report-remove]');
+        if (!remove || rows.children.length === 1) return;
+        remove.closest('[data-report-row]').remove();
+        updateActions();
+        add.focus();
+    });
+    updateActions();
+}
+
 window.addEventListener('pageshow', () => {
     for (const button of document.querySelectorAll('.submitting')) {
         button.classList.remove('submitting');
