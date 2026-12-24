@@ -1,4 +1,4 @@
-@props(['title', 'section' => $title])
+@props(['title', 'section' => $title, 'atlas' => false])
 <!doctype html>
 <html lang="id" data-type="software">
 <head>
@@ -11,8 +11,15 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <noscript><style>@media(max-width:850px){.shell .sidebar{position:static;display:flex;width:100%;height:auto}.menu-button{display:none!important}}</style></noscript>
 </head>
-<body>
+<body @class(['atlas-shell' => $atlas])>
     <a class="skip" href="#konten">Lewati ke konten</a>
+    @if($atlas)
+        <x-living.atlas-navigation />
+        <main id="konten" class="content atlas-content" tabindex="-1">
+            <x-messages />
+            {{ $slot }}
+        </main>
+    @else
     <div class="shell">
         <aside class="sidebar" id="navigasi">
             <div class="sidebar-brand"><x-brand /></div>
@@ -64,5 +71,6 @@
             <footer class="footer">Akar Global Inisiatif</footer>
         </div>
     </div>
+    @endif
 </body>
 </html>

@@ -498,6 +498,48 @@ class WorkflowTest extends TestCase
         }
     }
 
+    public function test_executive_dashboard_scopes_updates_and_links_program_progress_by_schedule_month(): void
+    {
+        $this->activity->update(['scheduled_on' => '2027-02-28']);
+        $previous = $this->activity($this->program, 'Pemantauan Januari');
+        $previous->update(['scheduled_on' => '2027-01-31', 'started_at' => now()->subDays(2), 'ended_at' => now()->subDay()]);
+        $otherProgram = Program::create(['name' => 'Program Pesisir']);
+        $otherActivity = $this->activity($otherProgram, 'Kegiatan pesisir');
+        $otherActivity->update(['scheduled_on' => '2027-02-10']);
+
+        $document = $this->activity->stage('before')->documents()->create(['name' => 'Catatan kegiatan Februari', 'kind' => 'program']);
+        $this->upload($this->field, $document)->assertSessionHasNoErrors();
+        $this->review($this->manager, $document, 'return', 'Lengkapi catatan')->assertSessionHasNoErrors();
+        $otherActivity->stage('before')->decisions()->create([
+            'user_id' => $this->manager->id, 'actor_name' => $this->manager->name,
+            'actor_role' => Role::Program, 'decision' => 'approve',
+        ]);
+
+        $response = $this->actingAs($this->director)->get(route('dashboard', [
+            'program' => $this->program->id, 'periode' => '2027-02', 'antrean' => 'revision',
+        ]))->assertOk()
+            ->assertSee('Dasbor pelaporan')
+            ->assertSee('Catatan kegiatan Februari')
+            ->assertDontSee('Kegiatan pesisir');
+
+        $data = $response->viewData('executive');
+        $this->assertSame(1, $data['revisionCount']);
+        $this->assertSame(1, $data['comparison'][0]['total']);
+        $this->assertSame(1, $data['comparison'][0]['statuses']['held']);
+        $this->assertSame(['Revisi diminta', 'Dokumen diajukan', 'Pelaksanaan berakhir', 'Kegiatan dimulai'], $data['recent']->pluck('label')->all());
+        $this->assertSame(route('activity', ['activity' => $previous, 'tahap' => 'after']).'#tindakan-kegiatan', $data['recent'][2]['url']);
+        $this->assertSame(1, $response->viewData('queue')->total());
+
+        $results = $this->get(route('activities', [
+            'program' => $this->program->id, 'status' => 'held', 'periode' => '2027-02',
+        ]))->assertOk()->viewData('activities');
+        $this->assertSame([$this->activity->id], $results->pluck('id')->all());
+
+        $this->actingAs($this->lead)->get(route('activities', [
+            'program' => $otherProgram->id, 'periode' => '2027-02',
+        ]))->assertNotFound();
+    }
+
     public function test_filtered_activity_lists_and_program_tree_use_the_same_acl_and_status(): void
     {
         $other = Program::create(['code' => '40.10', 'name' => 'Di luar penugasan']);

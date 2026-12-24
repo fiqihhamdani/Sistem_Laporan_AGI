@@ -8,6 +8,7 @@ use App\Models\Activity;
 use App\Models\Document;
 use App\Models\Program;
 use App\Models\SystemSetting;
+use App\Services\ExecutiveReporting;
 use App\Services\MonitoringProgress;
 use App\Services\Workflow;
 use Illuminate\Database\Eloquent\Collection;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
 
 class MonitoringController extends Controller
 {
-    public function dashboard(Request $request, MonitoringProgress $progress)
+    public function dashboard(Request $request, MonitoringProgress $progress, ExecutiveReporting $reporting)
     {
         $user = $request->user();
         $programOptions = Program::visibleTo($user)->orderBy('name')->orderBy('id')->get();
@@ -106,6 +107,9 @@ class MonitoringController extends Controller
         $tasks = collect($tasks);
         $queueFilter = 'all';
         $queueOptions = match (true) {
+            $role === Role::Director => [
+                'director' => 'Pengesahan Direktur', 'revision' => 'Perlu revisi', 'pending' => 'Menunggu pemeriksaan',
+            ],
             $role === Role::Mel => [
                 'before' => 'Dokumen sebelum', 'after' => 'Dokumen sesudah', 'decision' => 'Persetujuan tahap',
             ],
@@ -117,6 +121,7 @@ class MonitoringController extends Controller
         $queueCounts = ['all' => $tasks->count()];
         if ($queueOptions !== []) {
             $groups = $tasks->groupBy(fn ($task) => match (true) {
+                $role === Role::Director && $task[6] === null && $task[2]->state === 'director' => 'director',
                 $task[6] === null => 'decision',
                 $role === Role::Mel => $task[2]->phase,
                 default => $task[6]->state,
@@ -153,6 +158,10 @@ class MonitoringController extends Controller
         $visualization = in_array($role, [Role::Director, Role::Program, Role::Mel, Role::Lead], true)
             ? $progress->summarize($programs) + ['selected' => $selectedProgram, 'programs' => $programs]
             : null;
+        $reportPeriod = $role === Role::Director ? $this->reportingPeriod($request) : null;
+        $executive = $role === Role::Director
+            ? $reporting->summarize($programs, $user, $selectedProgram, $reportPeriod)
+            : null;
         $urgencyInput = $request->query('urgensi');
         $urgency = is_string($urgencyInput) ? Urgency::tryFrom($urgencyInput) : null;
         $followUps = collect($followUps)->when($urgency, fn ($items) => $items->filter(fn ($item) => $item[3] === $urgency));
@@ -181,7 +190,17 @@ class MonitoringController extends Controller
         return view('dashboard', compact(
             'role', 'programs', 'programOptions', 'selectedProgram', 'counts', 'queue', 'visualization', 'queueOptions', 'queueCounts', 'queueFilter',
             'financeCounts', 'financeState', 'financeQueue', 'urgencyCounts', 'urgency', 'followUps', 'tracksUrgency', 'agenda',
+            'executive', 'reportPeriod',
         ));
+    }
+
+    private function reportingPeriod(Request $request): ?Carbon
+    {
+        $month = $request->query('periode');
+
+        return is_string($month) && preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $month)
+            ? Carbon::createFromFormat('!Y-m', $month)
+            : null;
     }
 
     private function scheduledDays(iterable $activities, Carbon $month): SupportCollection
@@ -234,9 +253,13 @@ class MonitoringController extends Controller
         $status = is_string($status) && isset(Activity::STATUSES[$status]) ? $status : null;
         $phase = $request->query('dokumen');
         $pendingPhase = in_array($phase, ['before', 'after'], true) ? $phase : null;
+        $reportPeriod = $this->reportingPeriod($request);
         $activities = Activity::visibleTo($user)
             ->when($selectedProgram, fn ($query) => $query->whereBelongsTo($selectedProgram))
             ->when($status, fn ($query) => $query->withStatus($status))
+            ->when($reportPeriod, fn ($query) => $query->whereBetween('scheduled_on', [
+                $reportPeriod->toDateString(), $reportPeriod->copy()->endOfMonth()->toDateString(),
+            ]))
             ->when($pendingPhase, fn ($query) => $query->whereHas('stages', fn ($stage) => $stage
                 ->where('phase', $pendingPhase)
                 ->whereHas('documents', fn ($document) => $document->where('state', '!=', 'approved'))))
@@ -244,7 +267,7 @@ class MonitoringController extends Controller
             ->with('program', 'stages.documents')->orderBy('scheduled_on')->orderBy('id')
             ->paginate(15)->withQueryString();
 
-        return view('activities', compact('activities', 'search', 'programs', 'selectedProgram', 'status', 'pendingPhase'));
+        return view('activities', compact('activities', 'search', 'programs', 'selectedProgram', 'status', 'pendingPhase', 'reportPeriod'));
     }
 
     public function program(Request $request, Program $program)

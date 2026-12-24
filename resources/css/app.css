@@ -2,6 +2,7 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "./living.css";
 @import "./workspace.css";
+@import "./atlas.css";
 @source "../views";
 @source "../js";
 

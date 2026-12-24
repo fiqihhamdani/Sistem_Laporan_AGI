@@ -2,6 +2,9 @@
     <div class="page-heading"><div><h1>Kegiatan</h1><p class="muted">Jadwal, kelengkapan dokumen, dan status persetujuan.</p></div></div>
     <div class="list-toolbar">
         <form class="activity-filters" method="get">
+            @if($reportPeriod)
+                <input type="hidden" name="periode" value="{{ $reportPeriod->format('Y-m') }}">
+            @endif
             <label><span class="sr-only">Cari kegiatan</span><input name="q" type="search" value="{{ $search }}" placeholder="Cari nama atau kode kegiatan"></label>
             <label><span class="sr-only">Program</span><select name="program">
                 <option value="">Semua program</option>
@@ -21,9 +24,9 @@
                 <option value="after" @selected($pendingPhase === 'after')>Sesudah · Belum lengkap</option>
             </select></label>
             <button class="button secondary" type="submit"><x-icon name="search" :size="16" /> Terapkan</button>
-            @if($selectedProgram || $status || $pendingPhase || $search !== '')<a class="text-link" href="{{ route('activities') }}">Hapus filter</a>@endif
+            @if($selectedProgram || $status || $pendingPhase || $reportPeriod || $search !== '')<a class="text-link" href="{{ route('activities') }}">Hapus filter</a>@endif
         </form>
-        <span class="result-count">{{ $activities->total() }} kegiatan</span>
+        <span class="result-count">{{ $activities->total() }} kegiatan @if($reportPeriod) · {{ $reportPeriod->translatedFormat('F Y') }} @endif</span>
     </div>
     <div class="panel"><x-activity-list :activities="$activities" show-program /></div>
     <x-pager :items="$activities" />
