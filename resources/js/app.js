@@ -186,6 +186,51 @@ if (landscape && landscapeControl) {
 const agendaPanel = document.querySelector('[data-living-agenda]');
 if (agendaPanel) import('./living/agenda').then(({ attachAgenda }) => attachAgenda(agendaPanel)).catch(() => {});
 
+const executiveFlow = document.querySelector('[data-atlas-flow]');
+if (executiveFlow) {
+    const tabList = executiveFlow.querySelector('[data-flow-tabs]');
+    const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+    const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+    let current = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
+
+    tabs.forEach((tab, index) => {
+        panels[index].setAttribute('role', 'tabpanel');
+        panels[index].setAttribute('aria-labelledby', tab.id);
+    });
+
+    function selectStatus(index) {
+        if (index === current) return;
+        executiveFlow.dataset.flowChanged = '';
+        tabs[current].setAttribute('aria-selected', 'false');
+        tabs[current].tabIndex = -1;
+        panels[current].hidden = true;
+        current = index;
+        tabs[current].setAttribute('aria-selected', 'true');
+        tabs[current].tabIndex = 0;
+        panels[current].hidden = false;
+    }
+
+    tabs.forEach((tab, index) => tab.addEventListener('click', () => selectStatus(index)));
+    tabList.addEventListener('keydown', event => {
+        const targets = {
+            ArrowLeft: (current - 1 + tabs.length) % tabs.length,
+            ArrowRight: (current + 1) % tabs.length,
+            ArrowUp: (current - 1 + tabs.length) % tabs.length,
+            ArrowDown: (current + 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1,
+        };
+        if (!Object.hasOwn(targets, event.key)) return;
+        event.preventDefault();
+        const index = targets[event.key];
+        selectStatus(index);
+        tabs[index].focus({ preventScroll: true });
+    });
+
+    executiveFlow.querySelector('[data-flow-links]').hidden = true;
+    tabList.hidden = false;
+}
+
 const chartPanels = document.querySelectorAll('[data-monitor-chart]');
 if (chartPanels.length) {
     const chartLoader = new IntersectionObserver((entries) => {

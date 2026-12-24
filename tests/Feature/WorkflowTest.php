@@ -319,7 +319,8 @@ class WorkflowTest extends TestCase
         $this->decide($this->manager, $before)->assertSessionHasNoErrors();
         $this->decide($this->mel, $before)->assertSessionHasNoErrors();
         $this->assertSame('director', $before->refresh()->state);
-        $this->actingAs($this->director)->get(route('dashboard'))->assertOk()->assertSee('Pengesahan tahap');
+        $this->actingAs($this->director)->get(route('dashboard'))->assertOk()
+            ->assertSee('Pengesahan tahap')->assertSee('1 tahap menunggu pengesahan Anda')->assertSee('Tinjau pengesahan');
         $this->get($beforeUrl)->assertOk()->assertSee('Sahkan tahap');
         $this->actingAs($this->field)->post(route('activity.lifecycle', [$activity, 'start']))->assertSessionHasErrors('workflow');
         $this->decide($this->director, $before)->assertSessionHasNoErrors();
@@ -519,6 +520,8 @@ class WorkflowTest extends TestCase
             'program' => $this->program->id, 'periode' => '2027-02', 'antrean' => 'revision',
         ]))->assertOk()
             ->assertSee('Dasbor pelaporan')
+            ->assertSee('1 dokumen perlu revisi')
+            ->assertSee('Lihat revisi')
             ->assertSee('Catatan kegiatan Februari')
             ->assertDontSee('Kegiatan pesisir');
 
