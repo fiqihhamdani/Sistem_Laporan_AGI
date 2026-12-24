@@ -1,6 +1,6 @@
 <x-layout title="Tentukan Kepala Program" section="Program">
     <a class="back-link" href="{{ route('program', $program) }}">← {{ $program->name }}</a>
-    <div class="page-heading"><div><h1>Tentukan Kepala Program</h1><p class="muted">{{ $program->name }}</p></div></div>
+    <x-cinematic.page-heading title="Tentukan Kepala Program" :description="$program->name" />
     <form class="panel form-panel form-stack" method="post" action="{{ route('program.assign', $program) }}">
         @csrf
         <fieldset>

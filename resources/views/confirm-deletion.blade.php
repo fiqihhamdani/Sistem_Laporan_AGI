@@ -1,8 +1,5 @@
 <x-layout :$title>
-    <a class="back-link" href="{{ $returnUrl }}">← Kembali ke detail</a>
-    <div class="page-heading entry-heading">
-        <div><h1>{{ $title }}</h1>@if($context)<p class="muted">{{ $context }}</p>@endif</div>
-    </div>
+    <x-cinematic.page-heading :$title :description="$context" :back="$returnUrl" back-label="Kembali ke detail" />
     <form class="panel entry-form form-stack deletion-form" method="post" action="{{ $action }}">
         @csrf
         @method('DELETE')
@@ -14,7 +11,7 @@
         </label>
         <div class="entry-actions">
             <a class="button secondary" href="{{ $returnUrl }}">Batal</a>
-            <button class="button primary" type="submit">{{ $title }}</button>
+            <button class="button destructive" type="submit">{{ $title }}</button>
         </div>
     </form>
 </x-layout>

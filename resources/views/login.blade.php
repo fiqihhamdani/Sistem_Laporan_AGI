@@ -11,16 +11,16 @@
 </head>
 <body class="login-page">
     <div class="login-shell">
+        @php $officialPhoto = is_file(public_path('brand/dokumentasi-akar.jpg')); @endphp
+        <img class="login-cover-photo" src="{{ asset($officialPhoto ? 'brand/dokumentasi-akar.jpg' : 'brand/lanskap-agi.webp') }}"
+            alt="" fetchpriority="high" decoding="async">
+        <div class="forest-scene" data-forest @if($officialPhoto) data-official-photo @endif aria-hidden="true"></div>
+        <div class="forest-shade" aria-hidden="true"></div>
         <section class="login-cover" aria-label="Identitas Akar Global Inisiatif">
-            @php $officialPhoto = is_file(public_path('brand/dokumentasi-akar.jpg')); @endphp
-            <img class="login-cover-photo" src="{{ asset($officialPhoto ? 'brand/dokumentasi-akar.jpg' : 'brand/lanskap-agi.webp') }}"
-                alt="" fetchpriority="high" decoding="async">
-            <div class="forest-scene" data-forest @if($officialPhoto) data-official-photo @endif aria-hidden="true"></div>
-            <div class="forest-shade" aria-hidden="true"></div>
             <x-brand :linked="false" />
             <div class="login-landscape-copy">
                 <p class="login-product"><span>Pelaporan dan</span> <span>Monitoring Program</span></p>
-                <button class="landscape-control" type="button" data-forest-control hidden>Jeda lanskap</button>
+                <button class="button secondary landscape-control" type="button" data-forest-control hidden>Jeda lanskap</button>
             </div>
         </section>
         <main class="login-main">

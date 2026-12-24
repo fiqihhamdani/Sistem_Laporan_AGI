@@ -1,5 +1,5 @@
 <x-layout title="Pengaturan">
-    <div class="page-heading"><h1>Pengaturan sistem</h1></div>
+    <x-cinematic.page-heading title="Pengaturan sistem" />
     <form class="panel form-panel form-stack" method="post" action="{{ route('settings.save') }}">
         @csrf
         <label>Batas ukuran unggahan (MB)<input type="number" min="1" max="25" name="upload_limit_mb" value="{{ old('upload_limit_mb', $uploadLimit) }}" required></label>

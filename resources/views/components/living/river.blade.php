@@ -39,18 +39,34 @@
     ];
 @endphp
 
-<section class="progress-river" aria-labelledby="river-title">
+@php
+    $activePhase = $activity->ended_at ? 'after' : ($before->state === 'approved' ? 'execution' : 'before');
+    $phases = [
+        ['before', 'Sebelum Kegiatan', $before->state === 'approved', false, $url($before, '#dokumen-heading')],
+        ['execution', 'Pelaksanaan', (bool) $activity->ended_at, $before->state !== 'approved', '#tindakan-kegiatan'],
+        ['after', 'Sesudah Kegiatan', $after->state === 'approved', !$after->isActive(), $url($after, '#dokumen-heading')],
+    ];
+@endphp
+<section class="progress-river activity-stepper" aria-labelledby="river-title">
     <header class="river-heading">
         <h2 id="river-title">Alur kegiatan</h2>
         <span class="river-state">{{ $after->isActive() ? $after->statusLabel() : $before->statusLabel() }}</span>
     </header>
+    <ol class="phase-track">
+        @foreach($phases as [$key, $title, $done, $locked, $href])
+            @php $state = $done ? 'done' : ($locked ? 'locked' : ($activePhase === $key ? 'active' : 'ready')); @endphp
+            <li data-state="{{ $state }}" @if($state === 'active') aria-current="step" @endif>
+                <span class="phase-marker" aria-hidden="true">@if($done)<x-icon name="check" :size="16" />@else{{ $loop->iteration }}@endif</span>
+                <div>
+                    @if($locked)<strong>{{ $title }}</strong>@else<a class="text-link" href="{{ $href }}">{{ $title }}</a>@endif
+                    <small>{{ match($state) { 'done' => 'Selesai', 'locked' => 'Terkunci', 'active' => $key === 'execution' && !$activity->started_at ? 'Siap dimulai' : 'Sedang diproses', default => 'Siap dimulai' } }}</small>
+                </div>
+            </li>
+        @endforeach
+    </ol>
     <details class="river-details">
-        <summary>Lihat tahapan dari persiapan hingga selesai <x-icon name="down" :size="16" /></summary>
+        <summary>Lihat rincian tahapan <x-icon name="down" :size="16" /></summary>
         <div class="river-map">
-            <svg class="river-course" viewBox="0 0 950 110" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <path d="M0 49C104 11 183 94 287 49S492 19 553 55 684 87 751 45 863 11 950 48" />
-                <path d="M0 49C104 11 183 94 287 49S492 19 553 55 684 87 751 45 863 11 950 48" />
-            </svg>
             @foreach($groups as [$label, $items])
                 <section class="river-leg" aria-label="{{ $label }}">
                     <h3>{{ $label }}</h3>
@@ -60,11 +76,8 @@
                         <li data-river-state="{{ $state }}">
                             <i aria-hidden="true"></i>
                             <div>
-                                @if($href && $state === 'active')
-                                    <a href="{{ $href }}" class="text-link">{{ $name }}</a>
-                                @else
-                                    <strong>{{ $name }}</strong>
-                                @endif
+                                @if($href && $state === 'active')<a href="{{ $href }}" class="text-link">{{ $name }}</a>
+                                @else<strong>{{ $name }}</strong>@endif
                                 <small>{{ match($state) { 'done' => 'Selesai', 'locked' => 'Terkunci', default => 'Dapat ditinjau' } }}</small>
                             </div>
                         </li>

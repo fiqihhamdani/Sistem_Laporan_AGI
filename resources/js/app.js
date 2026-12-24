@@ -1,70 +1,20 @@
 import '@fontsource-variable/dm-sans';
-import '@fontsource-variable/newsreader';
 
-const mobileMenu = document.querySelector('[data-menu]');
-if (mobileMenu) {
-    const sidebar = document.getElementById(mobileMenu.getAttribute('aria-controls'));
-    const backdrop = document.querySelector('[data-close-menu]');
-    const content = document.getElementById('konten');
-    const mobile = window.matchMedia('(max-width: 850px)');
-
-    function toggleMenu(open, restoreFocus = false) {
-        sidebar.toggleAttribute('data-open', open);
-        mobileMenu.setAttribute('aria-expanded', String(open));
-        mobileMenu.setAttribute('aria-label', open ? 'Tutup navigasi' : 'Buka navigasi');
-        backdrop.hidden = !open;
-        content.inert = open;
-        document.body.classList.toggle('navigation-open', open);
-        if (open) sidebar.querySelector('nav a').focus({preventScroll: true});
-        if (restoreFocus) mobileMenu.focus();
-    }
-
-    mobileMenu.addEventListener('click', () => toggleMenu(!sidebar.hasAttribute('data-open')));
-    backdrop.addEventListener('click', () => toggleMenu(false, true));
-    document.addEventListener('keydown', (event) => {
-        if (!sidebar.hasAttribute('data-open')) return;
-        if (event.key === 'Escape') {
-            toggleMenu(false, true);
-        } else if (event.key === 'Tab') {
-            const links = [...sidebar.querySelectorAll('a[href], button:not([disabled])')];
-            const stops = [mobileMenu, ...links];
-            const position = stops.indexOf(document.activeElement);
-            if (position === -1 || (!event.shiftKey && position === stops.length - 1) || (event.shiftKey && position === 0)) {
-                event.preventDefault();
-                (event.shiftKey ? stops.at(-1) : stops[0]).focus();
-            }
-        }
+const accountMenu = document.querySelector('[data-account-menu]');
+if (accountMenu) {
+    document.addEventListener('click', event => {
+        if (accountMenu.open && !accountMenu.contains(event.target)) accountMenu.open = false;
     });
-    mobile.addEventListener('change', () => toggleMenu(false));
+    accountMenu.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !accountMenu.open) return;
+        accountMenu.open = false;
+        accountMenu.querySelector('summary').focus();
+    });
 }
 
-const sidebarToggle = document.querySelector('[data-sidebar-toggle]');
-if (sidebarToggle) {
-    const shell = sidebarToggle.closest('.shell');
-
-    function setSidebarCompact(compact) {
-        shell.toggleAttribute('data-sidebar-compact', compact);
-        sidebarToggle.setAttribute('aria-expanded', String(!compact));
-        const label = compact ? 'Bentangkan navigasi' : 'Ciutkan navigasi';
-        sidebarToggle.setAttribute('aria-label', label);
-        sidebarToggle.title = label;
-    }
-
-    try {
-        setSidebarCompact(localStorage.getItem('agi-sidebar-compact') === 'true');
-    } catch {
-        setSidebarCompact(false);
-    }
-    sidebarToggle.hidden = false;
-    sidebarToggle.addEventListener('click', () => {
-        const compact = !shell.hasAttribute('data-sidebar-compact');
-        setSidebarCompact(compact);
-        try {
-            localStorage.setItem('agi-sidebar-compact', String(compact));
-        } catch {
-            // The navigation also works without preferences storage.
-        }
-    });
+const documentWorkspace = document.querySelector('[data-document-workspace]');
+if (documentWorkspace) {
+    import('./living/document-workspace').then(({ attachDocumentWorkspace }) => attachDocumentWorkspace(documentWorkspace));
 }
 
 function openLinkedDocument() {
@@ -238,7 +188,10 @@ if (chartPanels.length) {
             if (!entry.isIntersecting) continue;
             chartLoader.unobserve(entry.target);
             const panel = entry.target.querySelector('[data-monitor-chart]');
-            import('./living/monitor-chart').then(({ attachMonitor }) => attachMonitor(panel)).catch(() => {});
+            const loading = entry.target.querySelector('[data-chart-loading]');
+            loading.hidden = false;
+            import('./living/monitor-chart').then(({ attachMonitor }) => attachMonitor(panel)).catch(() => {})
+                .finally(() => { loading.hidden = true; });
         }
     }, { rootMargin: '220px' });
     for (const chart of chartPanels) chartLoader.observe(chart.parentElement);

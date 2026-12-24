@@ -51,7 +51,7 @@
         @endif
     </dl>
     <x-living.river :$activity />
-    <nav class="phase-nav" aria-label="Tahap kegiatan">
+    <nav class="phase-nav" aria-label="Tahap dokumen">
         @foreach(['before', 'after'] as $phase)
             @php $tab = $activity->stage($phase); @endphp
             <a href="{{ route('activity', ['activity' => $activity, 'tahap' => $phase]) }}" @class(['phase-tab', 'active' => $phase === $stage->phase]) @if($phase === $stage->phase) aria-current="page" @endif>
@@ -60,7 +60,9 @@
         @endforeach
     </nav>
 
-    <div class="activity-grid" data-activity-progress>
+    <div class="activity-grid document-workspace" data-activity-progress data-document-workspace>
+        <x-cinematic.document-index :documents="$stage->documents" />
+        <div class="document-workspace-content">
         <section aria-labelledby="dokumen-heading">
             <div class="section-heading">
                 <h2 id="dokumen-heading">Dokumen wajib</h2>
@@ -85,7 +87,7 @@
                         $failedUpload = $errors->any() && old('_upload_document') === (string) $document->id;
                         $formSchema = \App\Services\DocumentForms::schema($document->submission_type);
                     @endphp
-                    <details id="dokumen-{{ $document->id }}" class="document" @if($failedUpload) open @endif>
+                    <details id="dokumen-{{ $document->id }}" class="document" data-document-detail @if($failedUpload) open @endif>
                         <summary>
                             <span class="file-icon"><x-icon name="file" :size="19" /></span>
                             <span class="doc-name">
@@ -296,5 +298,6 @@
                 </div>
             </details>
         </aside>
+        </div>
     </div>
 </x-layout>

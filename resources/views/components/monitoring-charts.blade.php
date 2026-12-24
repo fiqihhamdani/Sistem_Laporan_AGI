@@ -5,7 +5,7 @@
     $approvalLabels = \App\Services\MonitoringProgress::APPROVAL_LABELS;
     $activityMax = max(1, (int) $displayPrograms->max(fn ($program) => $program->activities->count()));
     $scope = $visualization['selected'] ? ['program' => $visualization['selected']->id] : [];
-    $colors = ['held' => '#a2474a', 'ready' => '#8e723d', 'running' => '#457f6a', 'reporting' => '#4c6c83', 'done' => '#52764c'];
+    $colors = ['held' => '#e5a094', 'ready' => '#b4bf9e', 'running' => '#e4b77a', 'reporting' => '#a3cddd', 'done' => '#c8dc9f'];
     $statusChart = [
         'labels' => $displayPrograms->pluck('name')->values(),
         'stacked' => true,
@@ -42,6 +42,7 @@
                     <p>Pilih status untuk melihat daftar kegiatan terkait.</p>
                 </figcaption>
                 @if($displayPrograms->sum(fn ($program) => $program->activities->count()))
+                    <p class="chart-empty" data-chart-loading role="status" hidden>Memuat diagram…</p>
                     <div data-monitor-chart hidden aria-hidden="true">
                         <script type="application/json">{!! \Illuminate\Support\Js::encode($statusChart) !!}</script>
                         <div data-chart-surface></div>

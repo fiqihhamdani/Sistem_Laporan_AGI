@@ -1,6 +1,6 @@
 <x-layout :title="$program->exists ? 'Ubah program' : 'Program baru'" section="Program">
     <a class="back-link" href="{{ $program->exists ? route('program', $program) : route('programs') }}">← Kembali ke program</a>
-    <div class="page-heading entry-heading"><h1>{{ $program->exists ? 'Ubah program' : 'Program baru' }}</h1></div>
+    <x-cinematic.page-heading class="entry-heading" :title="$program->exists ? 'Ubah program' : 'Program baru'" />
     <div @class(['entry-layout', 'entry-layout-single' => $program->exists])>
         <form class="panel entry-form form-stack" method="post" @unless($program->exists) data-program-draft @endunless action="{{ $program->exists ? route('program.save', $program) : route('program.create') }}">
             @csrf

@@ -8,10 +8,12 @@
     $scale = max(1, max(array_column($comparison, 'total') ?: [0]));
 @endphp
 
-<div class="atlas-dashboard" data-role="director">
+<div class="living-dashboard atlas-dashboard" data-role="director">
     <x-living.executive-overview :$executive :$visualization :$queueCounts :$queueScope :$selectedProgram
         :programCount="$programs->count()" :activityCount="array_sum($counts)" />
     <x-living.executive-flow :$statuses :$counts :$programs :$scope />
+
+    <x-monitoring-charts :$visualization :programs="$programOptions" :show-program-filter="false" />
 
     <div class="atlas-workbench">
         <x-living.queue :$queue queue-title="Perlu ditindaklanjuti" :$queueOptions :$queueCounts :$queueFilter :scope="$queueScope" />
@@ -90,10 +92,6 @@
     </section>
 
     <x-living.urgency :counts="$urgencyCounts" :selected="$urgency" :items="$followUps" :$scope />
-    <details class="atlas-disclosure">
-        <summary>Rincian dokumen dan persetujuan <x-icon name="down" :size="18" /></summary>
-        <x-monitoring-charts :$visualization :programs="$programOptions" :show-program-filter="false" />
-    </details>
     <x-living.program-ledger :$programs />
     <x-living.tree :$programs />
 </div>

@@ -1,4 +1,4 @@
-<x-layout title="Dasbor" :atlas="$executive !== null">
+<x-layout title="Dasbor">
     @php
         $heading = match ($role) {
             \App\Enums\Role::Director => 'Gambaran program',
@@ -8,7 +8,7 @@
             \App\Enums\Role::Lead => 'Program kerja saya',
             \App\Enums\Role::Field => 'Agenda lapangan',
         };
-        $chartFirst = $role === \App\Enums\Role::Program;
+        $chartFirst = in_array($role, [\App\Enums\Role::Program, \App\Enums\Role::Lead], true);
         $isMel = $role === \App\Enums\Role::Mel;
         $queueTitle = match ($role) {
             \App\Enums\Role::Program => 'Antrean persetujuan',
@@ -18,43 +18,53 @@
         };
         $activityProgram = $selectedProgram ?? ($programOptions->count() === 1 ? $programOptions->first() : null);
         $scope = $selectedProgram ? ['program' => $selectedProgram->id] : [];
+        $activityTotal = array_sum($counts);
+        $workCount = $queueCounts['all'];
+        $active = $counts['ready'] + $counts['running'];
+        $flowCounts = [ ['Kegiatan', $activityTotal], ['Sedang berjalan', $counts['running']], ['Selesai', $counts['done']] ];
+        [$value, $metric, $summaryTitle, $rows] = match ($role) {
+            \App\Enums\Role::Program => [$visualization['approvals']['program'], 'tahap menunggu keputusan Manager Program', 'Ringkasan operasi', $flowCounts],
+            \App\Enums\Role::Mel => [$workCount, 'pekerjaan dalam antrean pemeriksaan', 'Kualitas pelaporan', [
+                ['Dokumen sebelum kegiatan', $queueCounts['before']], ['Dokumen sesudah kegiatan', $queueCounts['after']], ['Persetujuan tahap', $queueCounts['decision']],
+            ]],
+            \App\Enums\Role::Finance => [$financeCounts['pending'], 'dokumen menunggu pemeriksaan', 'Status keuangan', [
+                ['Disetujui', $financeCounts['approved']], ['Perlu revisi', $financeCounts['revision']], ['Belum diajukan', $financeCounts['missing']],
+            ]],
+            \App\Enums\Role::Lead => [$active, 'kegiatan siap atau sedang berjalan', 'Pelaksanaan program', [
+                ['Program yang ditugaskan', $programs->count()], ['Pekerjaan tim', $workCount], ['Kegiatan selesai', $counts['done']],
+            ]],
+            \App\Enums\Role::Field => [$workCount, 'dokumen dan tugas tahap yang perlu ditangani', 'Kegiatan lapangan', [
+                ['Penugasan kegiatan', $activityTotal], ['Siap dilaksanakan', $counts['ready']], ['Sedang berjalan', $counts['running']],
+            ]],
+            default => [0, '', '', []],
+        };
+        $documents = $visualization ? array_sum(array_column($visualization['documents'], 'total')) : 0;
+        $ratio = $documents ? ['label' => 'Kelengkapan dokumen', 'value' => array_sum(array_column($visualization['documents'], 'approved')), 'max' => $documents, 'unit' => 'dokumen disetujui'] : null;
     @endphp
     @if($executive !== null)
         <x-living.executive-dashboard :$executive :$counts :$queue :$queueOptions :$queueCounts :$queueFilter :$programs :$programOptions :$selectedProgram
             :$reportPeriod :$scope :$visualization :$urgencyCounts :$urgency :$followUps />
     @else
     <div class="living-dashboard" data-role="{{ $role->value }}">
-        <header @class(['living-hero', 'workspace-heading' => $chartFirst || $isMel])>
-            @unless($chartFirst || $isMel)
-                <svg class="topography" viewBox="0 0 480 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-                    <g fill="none" stroke="currentColor">
-                        @for($line = 0; $line < 9; $line++)
-                            <path transform="translate({{ $line * 10 }} {{ $line * 6 }})" d="M130 183C117 106 223 138 237 77S278 26 331 46 366 68 417 32 487 37 485-20" />
-                        @endfor
-                    </g>
-                </svg>
-            @endunless
-            <div>
-                <p class="eyebrow">{{ $role->label() }}</p>
-                <h1>{{ $heading }}</h1>
-                <p class="hero-scope">{{ $selectedProgram ? $selectedProgram->name : $programs->count().' program · '.array_sum($counts).' kegiatan' }}</p>
-            </div>
+        <x-cinematic.overview :role="$role->label()" :$heading
+            :scope-label="$selectedProgram?->name ?? ($programs->count().' program · '.$activityTotal.' kegiatan')"
+            :$value :$metric :$rows :$summaryTitle :$ratio>
             @can('create', \App\Models\Program::class)
-                <div class="actions">
-                    <a class="hero-link" href="{{ $activityProgram ? route('activity.new', $activityProgram) : route('program.new') }}">
-                        <x-icon name="plus" :size="16" />{{ $activityProgram ? 'Tambah kegiatan' : 'Tambah program' }}
-                    </a>
-                    @if($isMel)
-                        <a class="hero-link" href="{{ route('users') }}"><x-icon name="users" :size="16" /> Kelola pengguna</a>
-                    @endif
-                </div>
+                @if($isMel)<a class="button primary" href="#tindak-lanjut">Periksa laporan <x-icon name="arrow" :size="16" /></a>@endif
+                <a @class(['button', 'secondary' => $isMel, 'primary' => !$isMel]) href="{{ $activityProgram ? route('activity.new', $activityProgram) : route('program.new') }}">
+                    <x-icon name="plus" :size="16" />{{ $activityProgram ? 'Tambah kegiatan' : 'Tambah program' }}
+                </a>
+                @unless($isMel)<a class="button secondary" href="#tindak-lanjut">Lihat antrean <x-icon name="arrow" :size="16" /></a>@endunless
+            @else
+                <a class="button primary" href="#tindak-lanjut">{{ $role === \App\Enums\Role::Finance ? 'Lihat antrean keuangan' : 'Lihat pekerjaan' }} <x-icon name="arrow" :size="16" /></a>
+                @if($agenda)<a class="button secondary" href="#agenda">Lihat agenda <x-icon name="down" :size="16" /></a>@endif
             @endcan
-        </header>
+        </x-cinematic.overview>
 
         @if($role === \App\Enums\Role::Finance)
             <x-living.finance :queue="$financeQueue" :counts="$financeCounts" :state="$financeState" :$scope :programs="$programOptions" :$selectedProgram />
         @else
-            @if($chartFirst)
+            @if($role === \App\Enums\Role::Program)
                 <x-living.portfolio-summary :$counts :$visualization :$scope />
             @elseif(!$isMel)
                 <dl class="metrics living-metrics" aria-label="Ringkasan kegiatan">

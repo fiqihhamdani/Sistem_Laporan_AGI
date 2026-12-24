@@ -1,8 +1,10 @@
-@props(['status', 'title'])
-@auth
+@props(['status', 'title', 'standalone' => false])
+@if(!$standalone && auth()->check())
     <x-layout :title="$title">
-        <div class="page-heading"><h1>{{ $title }}</h1></div>
-        <a class="button secondary" href="{{ route('dashboard') }}">Kembali ke dasbor</a>
+        <section class="panel report-error" aria-labelledby="error-title">
+            <p class="code">{{ $status }}</p><h1 id="error-title">{{ $title }}</h1>
+            <a class="button secondary" href="{{ route('dashboard') }}">Kembali ke dasbor</a>
+        </section>
     </x-layout>
 @else
     <!doctype html>
@@ -13,12 +15,14 @@
         <title>{{ $title }} · Akar Global Inisiatif</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body>
+    <body class="reporting-shell">
         <main class="content">
-            <p class="code">{{ $status }}</p>
-            <div class="page-heading"><h1>{{ $title }}</h1></div>
-            <a class="button primary" href="{{ route('login') }}">Ke halaman masuk</a>
+            <x-brand :linked="false" />
+            <section class="panel report-error" aria-labelledby="error-title">
+                <p class="code">{{ $status }}</p><h1 id="error-title">{{ $title }}</h1>
+                <a class="button primary" href="{{ route('login') }}">Ke halaman masuk</a>
+            </section>
         </main>
     </body>
     </html>
-@endauth
+@endif

@@ -14,7 +14,9 @@ export async function attachMonitor(root) {
     await document.fonts.ready;
     if (!root.isConnected) return;
 
-    const { fontFamily, fontSize } = getComputedStyle(surface);
+    const theme = getComputedStyle(surface);
+    const { fontFamily, fontSize } = theme;
+    const token = name => theme.getPropertyValue(name).trim();
     const textStyle = { fontFamily, fontSize: Number.parseFloat(fontSize) };
     const labelWidth = () => Math.round(Math.min(180, surface.clientWidth * .34));
     const categories = labels.map((_, index) => String(index));
@@ -31,19 +33,20 @@ export async function attachMonitor(root) {
             grid: { left: categoryWidth + 10, right: 20, top: 5, bottom: 29 },
             tooltip: {
                 trigger: 'item', renderMode: 'richText', confine: true,
+                backgroundColor: token('--surface'), borderColor: token('--edge'), textStyle: { color: token('--text') },
                 formatter: ({ dataIndex, seriesName, value }) => labels[dataIndex] + '\n' + seriesName + ' · ' + value,
             },
             xAxis: {
                 type: 'value',
                 minInterval: 1,
-                axisLabel: { color: '#3c5145', ...textStyle },
-                splitLine: { lineStyle: { color: '#d1d9c7' } },
+                axisLabel: { color: token('--muted'), ...textStyle },
+                splitLine: { lineStyle: { color: token('--line') } },
             },
             yAxis: {
                 type: 'category', data: categories, inverse: true,
                 axisTick: { show: false }, axisLine: { show: false },
                 axisLabel: {
-                    color: '#18382c', ...textStyle, width: categoryWidth, overflow: 'truncate',
+                    color: token('--text'), ...textStyle, width: categoryWidth, overflow: 'truncate',
                     formatter: (key) => labels[Number(key)],
                 },
             },

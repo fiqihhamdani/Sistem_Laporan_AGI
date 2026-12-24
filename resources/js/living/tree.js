@@ -6,11 +6,11 @@ import { CanvasRenderer } from 'echarts/renderers';
 use([TreeChart, TooltipComponent, CanvasRenderer]);
 
 const palette = {
-    root: '#18382c',
-    branch: '#41694f',
-    twig: '#8b6a42',
-    leaf: '#60896a',
-    fruit: '#961f31',
+    root: '#c8dc9f',
+    branch: '#a6c194',
+    twig: '#e4b77a',
+    leaf: '#a3cddd',
+    fruit: '#e5a094',
 };
 
 function branches(list) {
@@ -42,7 +42,9 @@ export function attachTree(panel) {
     surface.style.height = Math.min(740, Math.max(290, activities.length * 42 + 92)) + 'px';
     surface.hidden = false;
 
-    const { fontFamily, fontSize } = getComputedStyle(surface);
+    const theme = getComputedStyle(surface);
+    const { fontFamily, fontSize } = theme;
+    const text = theme.getPropertyValue('--text').trim();
     const chart = init(surface, undefined, { renderer: 'canvas' });
     const root = {
         name: panel.querySelector('summary strong').textContent,
@@ -58,6 +60,8 @@ export function attachTree(panel) {
             trigger: 'item',
             renderMode: 'richText',
             confine: true,
+            backgroundColor: theme.getPropertyValue('--surface').trim(),
+            textStyle: { color: text },
             formatter: ({ data }) => data.note ? data.name + '\n' + data.note : data.name,
         },
         series: [{
@@ -74,7 +78,7 @@ export function attachTree(panel) {
             symbolSize: 12,
             lineStyle: { color: '#8d9d80', width: 1.35, curveness: .49 },
             label: {
-                color: '#203c31', position: 'left', distance: 8, width: 94, overflow: 'truncate',
+                color: text, position: 'left', distance: 8, width: 94, overflow: 'truncate',
             },
             leaves: { label: { position: 'right', width: 112 } },
         }],

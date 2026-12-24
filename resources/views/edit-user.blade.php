@@ -1,6 +1,6 @@
 <x-layout :title="$account->exists ? 'Ubah akun' : 'Tambah akun'" section="Pengguna">
     <a class="back-link" href="{{ route('users') }}">← Semua pengguna</a>
-    <div class="page-heading"><h1>{{ $account->exists ? 'Ubah akun' : 'Tambah akun' }}</h1></div>
+    <x-cinematic.page-heading :title="$account->exists ? 'Ubah akun' : 'Tambah akun'" />
     <form class="panel form-panel form-stack" method="post" action="{{ $account->exists ? route('user.save', $account) : route('user.create') }}">
         @csrf
         <label>Nama<input name="name" value="{{ old('name', $account->name) }}" required maxlength="180"></label>
