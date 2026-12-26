@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Stage extends Model
 {
+    public const MANAGER_APPROVAL = 'Persetujuan Manager Program atau Manager MEL';
+
     protected $fillable = ['phase', 'state', 'no_documents', 'requires_director'];
 
     protected $attributes = ['state' => 'open', 'no_documents' => false, 'requires_director' => false];
@@ -70,14 +72,11 @@ class Stage extends Model
         if ($this->state === 'approved') {
             return 'Persetujuan akhir selesai';
         }
-        if ($this->state === 'mel') {
-            return $this->requires_director ? 'Menunggu persetujuan Manager MEL' : 'Menunggu persetujuan akhir Manager MEL';
-        }
         if ($this->state === 'director') {
             return 'Menunggu pengesahan Direktur Eksekutif';
         }
         if ($this->readyForFinal()) {
-            return 'Menunggu persetujuan akhir Manager Program';
+            return 'Menunggu persetujuan Manager Program atau Manager MEL';
         }
         if ($this->state === 'returned') {
             return 'Tahap perlu perbaikan';

@@ -6,6 +6,9 @@
 @endphp
 @if($schema)
     <div class="form-stack report-summary">
+        @if($document->submission_type === \App\Models\Document::ITINERARY)
+            <x-itinerary-legacy :$data />
+        @endif
         @if($schema['fields'])
             <dl>
                 @foreach($schema['fields'] as $key => [$label, $kind])

@@ -12,6 +12,7 @@ use App\Models\Program;
 use App\Models\Stage;
 use App\Models\SystemSetting;
 use App\Services\DocumentForms;
+use App\Services\DocumentPreview;
 use App\Services\Workflow;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -75,10 +76,10 @@ class WorkflowController extends Controller
         $type = $document->submission_type;
         $useForm = DocumentForms::schema($type) !== null
             && ! ($type === Document::FIELD_NOTES && $request->input('format') === 'file');
-        $form = $useForm ? DocumentForms::validate($request, $type, $request->input('intent') === 'draft') : null;
         if ($useForm && $request->input('intent') === 'draft') {
-            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document, $form) {
+            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document) {
                 $doc = $this->openSubmission($activity, $document);
+                $form = DocumentForms::validate($request, $doc, draft: true);
                 $doc->drafts()->updateOrCreate(['user_id' => $request->user()->id], ['form_data' => $form]);
             });
 
@@ -109,8 +110,9 @@ class WorkflowController extends Controller
         $files = $fields['photos'] ?? (isset($fields['file']) ? [$fields['file']] : []);
         $storedPaths = [];
         try {
-            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document, $fields, $files, $form, &$storedPaths) {
+            $this->workflow->change($document->stage->activity, function (Activity $activity) use ($request, $document, $fields, $files, $useForm, &$storedPaths) {
                 $doc = $this->openSubmission($activity, $document);
+                $form = $useForm ? DocumentForms::validate($request, $doc, draft: false) : null;
                 $storedFiles = [];
                 if ($form !== null) {
                     $path = 'document-versions/'.Str::uuid().'.txt';
@@ -146,7 +148,7 @@ class WorkflowController extends Controller
             throw $exception;
         }
 
-        return back()->with('notice', 'Dokumen diajukan ke '.$document->reviewer()->label().'.');
+        return back()->with('notice', 'Dokumen diajukan ke '.$document->reviewerLabel().'.');
     }
 
     private function openSubmission(Activity $activity, Document $document): Document
@@ -185,6 +187,28 @@ class WorkflowController extends Controller
         return $this->downloadFile($attachment->path, $attachment->filename);
     }
 
+    public function preview(DocumentVersion $version, DocumentPreview $preview)
+    {
+        $document = $version->document;
+        Gate::authorize('view', $document);
+
+        if ($version->form_data !== null) {
+            return response()->view('document-preview', ['document' => $document, 'version' => $version], 200, [
+                'Cache-Control' => 'private, no-store',
+                'Content-Security-Policy' => "frame-ancestors 'self'",
+            ]);
+        }
+
+        return $preview->open($version->path);
+    }
+
+    public function previewAttachment(DocumentVersionAttachment $attachment, DocumentPreview $preview)
+    {
+        Gate::authorize('view', $attachment->version->document);
+
+        return $preview->open($attachment->path);
+    }
+
     private function downloadFile(string $path, string $filename)
     {
         abort_unless(Storage::disk('local')->exists($path), 404);
@@ -199,16 +223,12 @@ class WorkflowController extends Controller
     public function review(Request $request, Document $document)
     {
         Gate::authorize('view', $document);
-        Gate::authorize('approve', $document);
+        Gate::authorize('review', $document);
         $fields = $request->validate([
             'version_id' => ['required', 'integer'],
             'decision' => ['required', Rule::in(['approve', 'return'])],
             'note' => ['nullable', 'required_if:decision,return', 'string', 'max:3000'],
         ]);
-        if ($fields['decision'] === 'return') {
-            Gate::authorize('review', $document);
-        }
-
         $this->workflow->change($document->stage->activity, function (Activity $activity) use ($document, $request, $fields) {
             $stage = $activity->stages()->findOrFail($document->stage_id);
             $stage->setRelation('activity', $activity);
@@ -265,11 +285,7 @@ class WorkflowController extends Controller
             $stage->decisions()->create(Workflow::actor($user) + [
                 'decision' => $fields['decision'], 'note' => $fields['note'] ?? null, 'document_names' => $names,
             ]);
-            $next = match ($user->role) {
-                Role::Program => 'mel',
-                Role::Mel => $stage->requires_director ? 'director' : 'approved',
-                default => 'approved',
-            };
+            $next = $user->role !== Role::Director && $stage->requires_director ? 'director' : 'approved';
             $stage->update(['state' => $returning ? 'returned' : $next]);
         });
 
@@ -288,7 +304,7 @@ class WorkflowController extends Controller
             $stage->update(['state' => 'open']);
         });
 
-        return back()->with('notice', 'Perbaikan tahap diajukan ke Manager Program.');
+        return back()->with('notice', 'Perbaikan tahap diajukan ke Manager Program atau Manager MEL.');
     }
 
     public function lifecycle(Request $request, Activity $activity, string $action)

@@ -7,6 +7,7 @@ use App\Enums\Urgency;
 use App\Models\Activity;
 use App\Models\Document;
 use App\Models\Program;
+use App\Models\Stage;
 use App\Models\SystemSetting;
 use App\Services\MonitoringProgress;
 use App\Services\Workflow;
@@ -76,8 +77,8 @@ class MonitoringController extends Controller
                     }
 
                     $monitorAll = $user->role === Role::Director;
-                    if (Workflow::canDecide($user, $stage) || ($monitorAll && $stage->readyForFinal())) {
-                        $tasks[] = [$program, $activity, $stage, $stage->state === 'director' ? 'Pengesahan tahap' : 'Persetujuan akhir tahap',
+                    if (Workflow::canDecide($user, $stage) || ($monitorAll && $stage->state !== 'approved' && $stage->readyForFinal())) {
+                        $tasks[] = [$program, $activity, $stage, $stage->state === 'director' ? 'Pengesahan tahap' : Stage::MANAGER_APPROVAL,
                             $stage->statusLabel(), $activity->deadline, null];
                     }
                     if ($stage->documents->isEmpty() && ! $stage->no_documents && ($monitorAll || $user->role === Role::Program)) {
@@ -88,13 +89,9 @@ class MonitoringController extends Controller
                     }
                     foreach ($stage->documents as $doc) {
                         $assignedWork = $user->role->isAssignedTeam() && in_array($doc->state, ['missing', 'revision'], true);
-                        $reviewWork = $doc->state === 'pending' && $user->can('approve', $doc);
+                        $reviewWork = $doc->state === 'pending' && $user->can('review', $doc);
                         if ($assignedWork || $reviewWork || ($monitorAll && $doc->state !== 'approved')) {
-                            $owner = match (true) {
-                                $doc->state !== 'pending' => 'Tim program',
-                                $doc->reviewer() === Role::Program => 'Manager Program / MEL',
-                                default => $doc->reviewer()->label(),
-                            };
+                            $owner = $doc->state === 'pending' ? $doc->reviewerLabel() : 'Tim program';
                             $tasks[] = [$program, $activity, $stage, $doc->name, $owner, $doc->deadline ?? $activity->deadline, $doc];
                         }
                     }

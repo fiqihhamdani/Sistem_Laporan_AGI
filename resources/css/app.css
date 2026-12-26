@@ -424,8 +424,7 @@ legend { font-size: var(--type-label); font-weight: 650; padding-inline: .2rem; 
 .chart-track { height: 6px; }
 .chart-track i { flex: 0 0 var(--segment); background: var(--red); }
 .chart-track.approval-documents i { background: #925c26; }
-.chart-track.approval-program i { background: #a23547; }
-.chart-track.approval-mel i { background: #46657a; }
+.chart-track.approval-manager i { background: #a23547; }
 .chart-track.approval-director i { background: #805b42; }
 .chart-track.approval-approved i, .chart-track.phase-after i { background: #356358; }
 .chart-empty { margin-top: .52rem; color: var(--muted); font-size: var(--type-label); }

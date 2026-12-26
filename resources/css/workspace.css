@@ -157,6 +157,14 @@
 .activity-location-detail { overflow-wrap: anywhere; }
 .report-fields { display: grid; gap: .65rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .report-fields .entry-field:has(textarea) { grid-column: 1 / -1; }
+.itinerary-members, .document-preview { border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; min-width: 0; }
+.itinerary-members summary { cursor: pointer; padding-block: .35rem; }
+.itinerary-members .checkbox { min-height: 2rem; }
+.itinerary-legacy dd { white-space: pre-line; }
+.document-preview iframe { display: block; width: 100%; min-height: 20rem; border: 1px solid var(--line); border-radius: .35rem; background: white; }
+.document-preview-attachment { margin: 0; }
+.document-preview-attachment img { display: block; max-width: 100%; max-height: 24rem; object-fit: contain; }
+.document-preview-attachment figcaption { margin-top: .35rem; }
 .report-group { display: grid; gap: .5rem; }
 .report-group h4, .report-summary h4 { margin: 0; color: var(--deep-forest); font-size: var(--type-label); }
 .report-group > .button { justify-self: start; }

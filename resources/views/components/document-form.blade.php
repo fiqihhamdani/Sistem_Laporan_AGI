@@ -2,7 +2,8 @@
 @php
     $type = $document->submission_type;
     $draft = $document->drafts->first();
-    $data = $failedUpload && is_array(old('form_data')) ? old('form_data') : ($draft?->form_data ?? $version?->form_data ?? []);
+    $saved = $draft?->form_data ?? $version?->form_data ?? [];
+    $data = $failedUpload && is_array(old('form_data')) ? old('form_data') : $saved;
 @endphp
 <form class="inline-form form-stack report-form" method="post" enctype="multipart/form-data" action="{{ route('document.submit', $document) }}">
     @csrf
@@ -15,8 +16,8 @@
     @if($draft)
         <p class="muted entry-schedule-note">Draf terakhir disimpan {{ $draft->updated_at->translatedFormat('d M Y, H:i') }}.</p>
     @endif
-    @if($type === \App\Models\Document::ITINERARY && $fieldTeam->isNotEmpty())
-        <p class="muted entry-schedule-note">Tim lapangan · {{ $fieldTeam->pluck('name')->join(', ') }}</p>
+    @if($type === \App\Models\Document::ITINERARY)
+        <x-itinerary-legacy :data="$saved" />
     @elseif($type === \App\Models\Document::RESULTS)
         @php $tor = $activity->stage('before')->documents->firstWhere('name', 'ToR')?->versions->first(); @endphp
         @if($tor)
@@ -26,8 +27,44 @@
     @if($formSchema['fields'])
         <div class="report-fields">
             @foreach($formSchema['fields'] as $key => $field)
-                <x-document-form-field :name="'form_data['.$key.']'" :$field :value="$data[$key] ?? null"
-                    :error-field="$failedUpload ? 'form_data.'.$key : null" :required="$field[2]" />
+                @if($key === 'members')
+                    @php
+                        $members = \App\Services\DocumentForms::itineraryMembers($activity);
+                        $selected = collect($failedUpload ? (array) ($data['members'] ?? []) : array_column($saved['members'] ?? [], 'id'))
+                            ->filter(fn ($id) => is_scalar($id))->map(fn ($id) => (string) $id);
+                        $removed = collect($saved['members'] ?? [])->whereNotIn('id', $members->pluck('id'))->pluck('name');
+                    @endphp
+                    <fieldset class="entry-field itinerary-members">
+                        <legend>Anggota tim</legend>
+                        @if($members->isNotEmpty())
+                            <details @if($failedUpload && ($errors->has('form_data.members') || $errors->has('form_data.members.*'))) open @endif>
+                                <summary>Pilih anggota tim <x-icon name="down" :size="16" /></summary>
+                                @foreach($members as $member)
+                                    <label class="checkbox">
+                                        <input type="checkbox" name="form_data[members][]" value="{{ $member->id }}" @checked($selected->containsStrict((string) $member->id))>
+                                        {{ $member->name }}
+                                    </label>
+                                @endforeach
+                            </details>
+                        @endif
+                        @if($fieldTeam->isEmpty())
+                            <p class="muted">Tim lapangan belum ditentukan.</p>
+                            @can('plan', $activity)
+                                <a class="text-link" href="{{ route('activity.team', $activity) }}">Atur tim lapangan</a>
+                            @endcan
+                        @endif
+                        @if($removed->isNotEmpty())
+                            <small class="muted">Anggota dari isian sebelumnya yang tidak lagi tersedia · {{ $removed->join(', ') }}</small>
+                        @endif
+                        @if($failedUpload)
+                            <x-field-error name="form_data.members" />
+                            <x-field-error name="form_data.members.*" />
+                        @endif
+                    </fieldset>
+                @else
+                    <x-document-form-field :name="'form_data['.$key.']'" :$field :value="$data[$key] ?? null"
+                        :error-field="$failedUpload ? 'form_data.'.$key : null" :required="$field[2]" />
+                @endif
             @endforeach
         </div>
     @endif

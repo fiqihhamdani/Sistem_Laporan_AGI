@@ -79,8 +79,7 @@
                     @php
                         $canUpload = $team && \App\Services\Workflow::canSubmit($document);
                         $canApprove = $stage->isActive() && $stage->state !== 'approved' && $document->state === 'pending'
-                            && $user->can('approve', $document);
-                        $canReturn = $canApprove && $user->can('review', $document);
+                            && $user->can('review', $document);
                         $version = $document->versions->first();
                         $failedUpload = $errors->any() && old('_upload_document') === (string) $document->id;
                         $formSchema = \App\Services\DocumentForms::schema($document->submission_type);
@@ -110,7 +109,7 @@
                         <div class="details-body doc-body">
                             <dl class="doc-meta">
                                 <div><dt>Penanggung jawab saat ini</dt><dd>{{ match($document->state) {
-                                    'pending' => $document->reviewer() === \App\Enums\Role::Program ? 'Manager Program / MEL' : $document->reviewer()->label(),
+                                    'pending' => $document->reviewerLabel(),
                                     'missing', 'revision' => 'Tim program',
                                     default => 'Pemeriksaan selesai',
                                 } }}</dd></div>
@@ -154,14 +153,17 @@
                                     </button>
                                 </form>
                             @endif
+                            @if($version)
+                                <x-document-version-preview :$document :$version />
+                            @endif
                             @if($canApprove)
                                 <form class="form-stack decision-form" method="post" action="{{ route('document.review', $document) }}">
                                     @csrf
                                     <input type="hidden" name="version_id" value="{{ $version->id }}">
-                                    <label>Catatan pemeriksaan<textarea name="note" rows="2" maxlength="3000" placeholder="{{ $canReturn ? 'Wajib untuk permintaan revisi' : 'Opsional' }}"></textarea></label>
+                                    <label>Catatan pemeriksaan<textarea name="note" rows="2" maxlength="3000" placeholder="Wajib untuk permintaan revisi"></textarea></label>
                                     <div class="actions">
                                         <button class="button primary" name="decision" value="approve">Setujui dokumen</button>
-                                        @if($canReturn)<button class="button secondary" name="decision" value="return">Minta revisi</button>@endif
+                                        <button class="button secondary" name="decision" value="return">Minta revisi</button>
                                     </div>
                                 </form>
                             @endif
@@ -170,11 +172,13 @@
                                 <ol class="history">
                                     @foreach($document->versions as $entry)
                                         <li>
-                                            <a class="text-link" href="{{ route('document.download', $entry) }}"><x-icon name="download" :size="16" /> Versi {{ $entry->number }} · {{ $entry->filename }}</a>
+                                            <a class="text-link" href="{{ route('document.preview', $entry) }}" target="_blank" rel="noopener">Versi {{ $entry->number }} · {{ $entry->filename }}</a>
+                                            <a class="text-link" href="{{ route('document.download', $entry) }}">Unduh versi {{ $entry->number }}</a>
                                             @foreach($entry->attachments as $attachment)
-                                                <a class="text-link" href="{{ route('document.download-attachment', $attachment) }}"><x-icon name="download" :size="16" /> {{ $attachment->filename }}</a>
+                                                <a class="text-link" href="{{ route('document.preview-attachment', $attachment) }}" target="_blank" rel="noopener">{{ $attachment->filename }}</a>
+                                                <a class="text-link" href="{{ route('document.download-attachment', $attachment) }}">Unduh {{ $attachment->filename }}</a>
                                             @endforeach
-                                            @if($entry->form_data)
+                                            @if($entry->form_data && $entry->id !== $version->id)
                                                 <details class="version-form">
                                                     <summary>Lihat isi formulir</summary>
                                                     <x-document-form-summary :$document :entry="$entry" />
@@ -229,20 +233,15 @@
             <div class="stage-panel">
                 <x-progress :stage="$stage" />
                 <ol class="steps">
-                    @php $programApproved = in_array($stage->state, ['mel', 'director', 'approved'], true); @endphp
-                    @php $melApproved = in_array($stage->state, ['director', 'approved'], true); @endphp
-                    <li @class(['step', 'complete' => $programApproved, 'current' => !$programApproved && $stage->readyForFinal()])>
-                        <span class="step-marker">@if($programApproved)<x-icon name="check" :size="15" />@else 1 @endif</span>
-                        <div><strong>Manager Program</strong><small>{{ $programApproved ? 'Disetujui' : ($stage->readyForFinal() ? 'Menunggu keputusan' : 'Menunggu kelengkapan tahap') }}</small></div>
-                    </li>
-                    <li @class(['step', 'complete' => $melApproved, 'current' => $stage->state === 'mel'])>
-                        <span class="step-marker">@if($melApproved)<x-icon name="check" :size="15" />@else 2 @endif</span>
-                        <div><strong>Manager MEL</strong><small>{{ $melApproved ? 'Disetujui' : ($stage->state === 'mel' ? 'Menunggu keputusan' : 'Menunggu Manager Program') }}</small></div>
+                    @php $managerApproved = in_array($stage->state, ['director', 'approved'], true); @endphp
+                    <li @class(['step', 'complete' => $managerApproved, 'current' => !$managerApproved && $stage->readyForFinal()])>
+                        <span class="step-marker">@if($managerApproved)<x-icon name="check" :size="15" />@else 1 @endif</span>
+                        <div><strong>{{ \App\Models\Stage::MANAGER_APPROVAL }}</strong><small>{{ $managerApproved ? 'Disetujui' : ($stage->readyForFinal() ? 'Menunggu keputusan' : 'Menunggu kelengkapan tahap') }}</small></div>
                     </li>
                     @if($stage->requires_director)
                         <li @class(['step', 'complete' => $stage->state === 'approved', 'current' => $stage->state === 'director'])>
-                            <span class="step-marker">@if($stage->state === 'approved')<x-icon name="check" :size="15" />@else 3 @endif</span>
-                            <div><strong>Direktur Eksekutif</strong><small>{{ $stage->state === 'approved' ? 'Disahkan' : ($melApproved ? 'Menunggu pengesahan' : 'Menunggu Manager MEL') }}</small></div>
+                            <span class="step-marker">@if($stage->state === 'approved')<x-icon name="check" :size="15" />@else 2 @endif</span>
+                            <div><strong>Direktur Eksekutif</strong><small>{{ $stage->state === 'approved' ? 'Disahkan' : ($managerApproved ? 'Menunggu pengesahan' : 'Menunggu persetujuan manager') }}</small></div>
                         </li>
                     @endif
                 </ol>

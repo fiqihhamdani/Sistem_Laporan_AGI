@@ -66,8 +66,6 @@ class DatabaseSeeder extends Seeder
             $coordination = $this->activity($first, 'KOR-01', 'Koordinasi Tim Program', 'Kota Bengkulu', 22);
             $this->document($coordination->stage('before'), 'Rencana Koordinasi', 'program', 'approved', $accounts);
             $this->document($coordination->stage('before'), 'Rencana Biaya Pertemuan', 'finance', 'approved', $accounts);
-            $coordination->stage('before')->decisions()->create(Workflow::actor($accounts['program']) + ['decision' => 'approve']);
-            $coordination->stage('before')->update(['state' => 'mel']);
 
             foreach ([$training, $evaluation, $coordination] as $activity) {
                 $activity->fieldTeam()->attach($accounts['field']->id);
@@ -126,9 +124,7 @@ class DatabaseSeeder extends Seeder
 
     private function finalize(Stage $stage, array $accounts): void
     {
-        foreach (['program', 'mel'] as $role) {
-            $stage->decisions()->create(Workflow::actor($accounts[$role]) + ['decision' => 'approve']);
-        }
+        $stage->decisions()->create(Workflow::actor($accounts['program']) + ['decision' => 'approve']);
         $stage->update(['state' => 'approved']);
     }
 }

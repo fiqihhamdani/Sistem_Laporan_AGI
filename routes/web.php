@@ -52,7 +52,9 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::post('/dokumen/{document}/ajukan', [WorkflowController::class, 'submit'])->name('document.submit');
     Route::post('/dokumen/{document}/periksa', [WorkflowController::class, 'review'])->name('document.review');
     Route::get('/dokumen/versi/{version}/unduh', [WorkflowController::class, 'download'])->name('document.download');
+    Route::get('/dokumen/versi/{version}/pratinjau', [WorkflowController::class, 'preview'])->name('document.preview');
     Route::get('/dokumen/lampiran/{attachment}/unduh', [WorkflowController::class, 'downloadAttachment'])->name('document.download-attachment');
+    Route::get('/dokumen/lampiran/{attachment}/pratinjau', [WorkflowController::class, 'previewAttachment'])->name('document.preview-attachment');
 
     Route::get('/pengguna', [ManagementController::class, 'users'])->name('users');
     Route::get('/pengguna/baru', [ManagementController::class, 'userForm'])->name('user.new');
