@@ -2,14 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Stage;
 use Illuminate\Support\Collection;
 
 class MonitoringProgress
 {
     public const APPROVAL_LABELS = [
         'documents' => 'Kelengkapan atau perbaikan dokumen',
-        'program' => 'Menunggu Manager Program',
-        'mel' => 'Menunggu Manager MEL',
+        'manager' => Stage::MANAGER_APPROVAL,
         'director' => 'Menunggu Direktur Eksekutif',
         'approved' => 'Persetujuan akhir selesai',
     ];
@@ -31,9 +31,8 @@ class MonitoringProgress
                     if ($stage->isActive()) {
                         $position = match ($stage->state) {
                             'approved' => 'approved',
-                            'mel' => 'mel',
                             'director' => 'director',
-                            default => $stage->readyForFinal() ? 'program' : 'documents',
+                            default => $stage->readyForFinal() ? 'manager' : 'documents',
                         };
                         $approvals[$position]++;
                     }

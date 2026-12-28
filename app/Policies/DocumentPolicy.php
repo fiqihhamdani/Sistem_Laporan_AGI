@@ -24,12 +24,8 @@ class DocumentPolicy
 
     public function review(User $user, Document $document): bool
     {
-        return $user->role === $document->reviewer();
-    }
-
-    public function approve(User $user, Document $document): bool
-    {
-        return $this->review($user, $document)
-            || ($user->role === Role::Mel && $document->reviewer() === Role::Program);
+        return $this->view($user, $document)->allowed()
+            && ($user->role === $document->reviewer()
+                || ($user->role === Role::Mel && $document->reviewer() === Role::Program));
     }
 }

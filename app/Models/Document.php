@@ -58,4 +58,9 @@ class Document extends Model
     {
         return $this->kind === 'finance' ? Role::Finance : Role::Program;
     }
+
+    public function reviewerLabel(): string
+    {
+        return $this->reviewer() === Role::Finance ? Role::Finance->label() : 'Manager Program atau Manager MEL';
+    }
 }

@@ -22,6 +22,7 @@
                 max="{{ $kind === 'count' ? 1000000 : 999999999999 }}" @if($required) required @endif @if($error) aria-invalid="true" @endif>
         @else
             <input type="{{ $kind }}" name="{{ $name }}" value="{{ $value }}" @if($kind === 'text') maxlength="240" @endif
+                @if($kind === 'time') lang="id-ID" step="60" @endif
                 @if($required) required @endif @if($error) aria-invalid="true" @endif>
         @endif
     </label>

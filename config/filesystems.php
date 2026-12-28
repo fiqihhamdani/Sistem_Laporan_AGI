@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'office_preview_binary' => env('OFFICE_PREVIEW_BINARY', '/usr/bin/soffice'),
 
     /*
     |--------------------------------------------------------------------------

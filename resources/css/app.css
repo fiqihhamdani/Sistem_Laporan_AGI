@@ -344,8 +344,7 @@ legend { font-size: var(--type-label); font-weight: 650; padding-inline: .2rem; 
 .chart-track { height: 6px; }
 .chart-track i { flex: 0 0 var(--segment); background: var(--accent); }
 .chart-track.approval-documents i { background: var(--gold); }
-.chart-track.approval-program i { background: var(--gold); }
-.chart-track.approval-mel i { background: var(--blue); }
+.chart-track.approval-manager i { background: var(--blue); }
 .chart-track.approval-director i { background: var(--gold); }
 .chart-track.approval-approved i, .chart-track.phase-after i { background: var(--canopy); }
 .chart-empty { margin-top: .52rem; color: var(--muted); font-size: var(--type-label); }

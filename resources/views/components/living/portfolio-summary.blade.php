@@ -3,12 +3,12 @@
     $total = array_sum($counts);
     $documents = collect($visualization['documents']);
     $pendingDocuments = $documents->sum('total') - $documents->sum('approved');
-    $approvalCount = $visualization['approvals']['program'] + $visualization['approvals']['mel'];
+    $approvalCount = $visualization['approvals']['manager'] + $visualization['approvals']['director'];
     $cards = [
         ['Total kegiatan', $total, $visualization['programs']->count().' program', 'calendar', route('activities', $scope)],
         ['Kegiatan selesai', $counts['done'], 'Dari '.$total.' kegiatan', 'check', route('activities', $scope + ['status' => 'done'])],
         ['Dokumen belum disetujui', $pendingDocuments, 'Dari '.$documents->sum('total').' dokumen wajib', 'file', '#monitoring-documents-title'],
-        ['Tahap menunggu persetujuan', $approvalCount, 'Manager Program dan Manager MEL', 'clock', '#monitoring-approvals-title'],
+        ['Tahap menunggu persetujuan', $approvalCount, 'Manager atau Direktur', 'clock', '#monitoring-approvals-title'],
     ];
 @endphp
 <ul class="portfolio-summary" aria-label="Ringkasan monitoring">

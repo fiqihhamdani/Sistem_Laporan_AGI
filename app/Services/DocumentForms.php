@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Enums\Urgency;
+use App\Models\Activity;
 use App\Models\Document;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 class DocumentForms
@@ -18,14 +20,17 @@ class DocumentForms
                     'donor' => ['Donor', 'text', false],
                     'departure' => ['Tanggal berangkat', 'date', true],
                     'return' => ['Tanggal kembali', 'date', true],
-                    'roles' => ['Anggota tim dan tugas', 'textarea', true],
-                    'transport' => ['Kendaraan dan penginapan', 'text', false],
+                    'members' => ['Anggota tim', 'members', true],
+                    'vehicle' => ['Kendaraan', 'text', false],
+                    'accommodation' => ['Penginapan', 'text', false],
                     'contact' => ['Kontak di lokasi', 'text', false],
                     'emergency' => ['Kontak darurat dan jam memberi kabar', 'text', false],
                 ],
                 'groups' => [
                     'agenda' => ['Agenda perjalanan dan kegiatan', [
-                        'date' => ['Tanggal', 'date', true], 'time' => ['Jam', 'text', true],
+                        'date' => ['Tanggal', 'date', true],
+                        'start_time' => ['Jam mulai (WIB)', 'time', true],
+                        'end_time' => ['Jam selesai (WIB)', 'time', false],
                         'place' => ['Tempat', 'text', true], 'action' => ['Kegiatan', 'text', true],
                         'people' => ['Pihak yang ditemui', 'text', false],
                     ], true],
@@ -103,8 +108,28 @@ class DocumentForms
         };
     }
 
-    public static function validate(Request $request, string $type, bool $draft): array
+    public static function itineraryMembers(Activity $activity): Collection
     {
+        return $activity->activeFieldTeam()->get(['users.id', 'users.name'])
+            ->concat($activity->program->heads()->get(['users.id', 'users.name']))
+            ->sortBy('name')
+            ->values();
+    }
+
+    public static function legacyItinerary(array $data): array
+    {
+        return $data['legacy'] ?? array_filter([
+            'Anggota tim dan tugas (lama)' => $data['roles'] ?? null,
+            'Kendaraan dan penginapan (lama)' => $data['transport'] ?? null,
+            'Jam agenda (lama)' => collect($data['agenda'] ?? [])->filter(fn ($row) => filled($row['time'] ?? null))
+                ->map(fn ($row) => implode(' · ', array_filter([$row['date'] ?? null, $row['time'], $row['action'] ?? null])))
+                ->implode("\n"),
+        ], filled(...));
+    }
+
+    public static function validate(Request $request, Document $doc, bool $draft): array
+    {
+        $type = $doc->submission_type;
         ['fields' => $fields, 'groups' => $groups] = self::schema($type);
         $data = $request->input('form_data', []);
         $rules = ['form_data' => ['present', 'array:'.implode(',', [...array_keys($fields), ...array_keys($groups)])]];
@@ -127,18 +152,37 @@ class DocumentForms
                 $labels["form_data.$key.*.$column"] = $name;
             }
         }
-        if ($type === Document::ITINERARY && (! $draft || (filled($data['departure'] ?? null) && filled($data['return'] ?? null)))) {
-            $rules['form_data.return'][] = 'after_or_equal:form_data.departure';
+        if ($type === Document::ITINERARY) {
+            $members = self::itineraryMembers($doc->stage->activity)->keyBy('id');
+            $rules['form_data.members.*'] = ['required', 'integer', 'distinct', Rule::in($members->keys()->all())];
+            $labels['form_data.members.*'] = 'Anggota tim';
+            $rules['form_data.agenda.*.start_time'][] = 'required_with:form_data.agenda.*.end_time';
+            $rules['form_data.agenda.*.end_time'][] = 'after_or_equal:form_data.agenda.*.start_time';
+            if (! $draft || (filled($data['departure'] ?? null) && filled($data['return'] ?? null))) {
+                $rules['form_data.return'][] = 'after_or_equal:form_data.departure';
+            }
         }
         $request->merge(['form_data' => $data]);
+        $validated = $request->validate($rules, [], $labels)['form_data'];
+        if ($type === Document::ITINERARY) {
+            $validated['members'] = array_map(
+                fn ($id) => ['id' => (int) $id, 'name' => $members->get((int) $id)->name],
+                $validated['members'] ?? [],
+            );
+            $previous = $doc->drafts()->where('user_id', $request->user()->id)->first()?->form_data
+                ?? $doc->latestVersion?->form_data ?? [];
+            $validated['legacy'] = self::legacyItinerary($previous);
+        }
 
-        return $request->validate($rules, [], $labels)['form_data'];
+        return $validated;
     }
 
     private static function fieldRules(string $kind, bool $required): array
     {
         $rule = match ($kind) {
             'date' => ['date_format:Y-m-d'],
+            'time' => ['date_format:H:i'],
+            'members' => ['array', 'list'],
             'count' => ['integer', 'min:0', 'max:1000000'],
             'money' => ['integer', 'min:0', 'max:999999999999'],
             'textarea' => ['string', 'max:3000'],
@@ -177,6 +221,11 @@ class DocumentForms
         foreach ($fields as $key => [$label, $kind]) {
             $lines[] = $label.' · '.self::display($data[$key] ?? null, $kind);
         }
+        if ($doc->submission_type === Document::ITINERARY) {
+            foreach (self::legacyItinerary($data) as $label => $value) {
+                $lines[] = $label.' · '.$value;
+            }
+        }
         foreach ($groups as $key => [$label, $columns]) {
             $lines[] = '';
             $lines[] = $label;
@@ -203,8 +252,14 @@ class DocumentForms
 
     public static function display(mixed $value, string $kind): string
     {
-        if ($value === null || $value === '') {
+        if ($value === null || $value === '' || $value === []) {
             return '—';
+        }
+        if ($kind === 'members') {
+            return implode(', ', array_column($value, 'name'));
+        }
+        if ($kind === 'time') {
+            return str_replace(':', '.', $value).' WIB';
         }
         if ($kind === 'money') {
             return 'Rp'.number_format((int) $value, 0, ',', '.');

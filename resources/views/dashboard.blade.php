@@ -23,7 +23,7 @@
         $active = $counts['ready'] + $counts['running'];
         $flowCounts = [ ['Kegiatan', $activityTotal], ['Sedang berjalan', $counts['running']], ['Selesai', $counts['done']] ];
         [$value, $metric, $summaryTitle, $rows] = match ($role) {
-            \App\Enums\Role::Program => [$visualization['approvals']['program'], 'tahap menunggu keputusan Manager Program', 'Ringkasan operasi', $flowCounts],
+            \App\Enums\Role::Program => [$visualization['approvals']['manager'], 'tahap menunggu persetujuan manager', 'Ringkasan operasi', $flowCounts],
             \App\Enums\Role::Mel => [$workCount, 'pekerjaan dalam antrean pemeriksaan', 'Kualitas pelaporan', [
                 ['Dokumen sebelum kegiatan', $queueCounts['before']], ['Dokumen sesudah kegiatan', $queueCounts['after']], ['Persetujuan tahap', $queueCounts['decision']],
             ]],

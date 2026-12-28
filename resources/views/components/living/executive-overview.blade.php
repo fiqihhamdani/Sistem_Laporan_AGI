@@ -9,7 +9,7 @@
     $rows = [
         ['Pengesahan Direktur', $directorCount],
         ['Laporan diajukan', $executive['reportCount']],
-        ['Tahap menunggu keputusan', $approvals['program'] + $approvals['mel'] + $directorCount],
+        ['Tahap menunggu keputusan', $approvals['manager'] + $directorCount],
         ['Dokumen perlu revisi', $revisionCount],
     ];
     $ratio = $total ? ['label' => 'Kelengkapan dokumen', 'value' => $approved, 'max' => $total, 'unit' => 'dokumen disetujui'] : null;
