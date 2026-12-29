@@ -10,6 +10,8 @@ use Throwable;
 
 class DocumentPreview
 {
+    public function __construct(private readonly OfficePreview $office) {}
+
     public function open(string $path)
     {
         $disk = Storage::disk('local');
@@ -26,12 +28,24 @@ class DocumentPreview
             return response()->file($source, $headers + ['Content-Type' => $type, 'Content-Disposition' => 'inline']);
         }
 
-        if (in_array(pathinfo($path, PATHINFO_EXTENSION), ['docx', 'xlsx'], true)) {
+        $format = match ($type) {
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+            default => strtolower(pathinfo($path, PATHINFO_EXTENSION)),
+        };
+        if (in_array($format, ['docx', 'xlsx'], true)) {
             $pdf = $this->convertOffice($source);
             if ($pdf !== null) {
                 return response()->file($pdf, $headers + ['Content-Type' => 'application/pdf'])
                     ->setContentDisposition('inline', 'Pratinjau.pdf')
                     ->deleteFileAfterSend(true);
+            }
+
+            $content = $this->office->read($source, $format);
+            if ($content !== []) {
+                $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'";
+
+                return response()->view('office-preview', compact('format', 'content'), 200, $headers);
             }
         }
 

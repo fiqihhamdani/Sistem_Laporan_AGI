@@ -107,6 +107,67 @@ class WorkflowTest extends TestCase
         $this->get($photo)->assertNotFound();
     }
 
+    public function test_office_previews_are_readable_without_libreoffice(): void
+    {
+        config(['filesystems.office_preview_binary' => null]);
+        $document = $this->activity->stage('before')->documents()->create(['name' => 'Dokumen Office', 'kind' => 'program']);
+        $disk = Storage::disk('local');
+        $disk->makeDirectory('document-versions');
+
+        $files = [
+            'docx' => [
+                'word/document.xml' => <<<'XML'
+                    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                      <w:body>
+                        <w:p><w:r><w:t>Undangan rapat desa</w:t></w:r></w:p>
+                        <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Lokasi &lt;Balai Desa&gt;</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+                      </w:body>
+                    </w:document>
+                    XML,
+            ],
+            'xlsx' => [
+                'xl/workbook.xml' => <<<'XML'
+                    <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                      <sheets><sheet name="Anggaran" sheetId="1" r:id="rId1"/></sheets>
+                    </workbook>
+                    XML,
+                'xl/_rels/workbook.xml.rels' => <<<'XML'
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="rId1" Target="/xl/worksheets/sheet1.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"/>
+                    </Relationships>
+                    XML,
+                'xl/sharedStrings.xml' => '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Transportasi</t></si></sst>',
+                'xl/worksheets/sheet1.xml' => <<<'XML'
+                    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                      <sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1"><v>75000</v></c></row></sheetData>
+                    </worksheet>
+                    XML,
+            ],
+        ];
+        $expected = [
+            'docx' => ['Undangan rapat desa', 'Lokasi <Balai Desa>'],
+            'xlsx' => ['Anggaran', 'Transportasi', '75000'],
+        ];
+        foreach ($files as $extension => $parts) {
+            $temporary = 'document-versions/sample-'.$extension.'.zip';
+            $archive = new \PharData($disk->path($temporary));
+            foreach ($parts as $name => $xml) {
+                $archive->addFromString($name, $xml);
+            }
+            unset($archive);
+            $path = 'document-versions/sample.'.$extension;
+            $disk->move($temporary, $path);
+            $version = $document->versions()->create([
+                'number' => $document->versions()->count() + 1, 'path' => $path, 'filename' => 'Contoh.'.$extension,
+                'submitted_by' => $this->field->id, 'submitter_name' => $this->field->name,
+            ]);
+
+            $response = $this->actingAs($this->manager)->get(route('document.preview', $version))
+                ->assertOk()->assertHeaderMissing('Content-Disposition')->assertSee($expected[$extension]);
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        }
+    }
+
     public function test_migration_carries_valid_manager_decisions_without_rewriting_history(): void
     {
         $stages = [];
