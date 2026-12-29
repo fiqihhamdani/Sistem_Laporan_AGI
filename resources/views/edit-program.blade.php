@@ -5,10 +5,10 @@
         <form class="panel entry-form form-stack" method="post" @unless($program->exists) data-program-draft @endunless action="{{ $program->exists ? route('program.save', $program) : route('program.create') }}">
             @csrf
             <h2>Identitas proyek</h2>
-            <label>Donor
+            <label>Donor utama
                 @php $donorRequired = !$program->exists || $program->donor_id !== null; @endphp
                 <select name="donor_id" @if($donorRequired) required @endif @error('donor_id') aria-invalid="true" aria-describedby="donor_id-error" @enderror>
-                    <option value="">{{ $donorRequired ? 'Pilih donor' : 'Belum ditetapkan' }}</option>
+                    <option value="">{{ $donorRequired ? 'Pilih donor utama' : 'Belum ditetapkan' }}</option>
                     @foreach($donors as $donor)
                         <option value="{{ $donor->id }}" @selected((string) old('donor_id', $selectedDonor) === (string) $donor->id)>{{ $donor->name }}</option>
                     @endforeach

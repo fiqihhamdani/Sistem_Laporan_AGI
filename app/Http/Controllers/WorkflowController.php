@@ -36,9 +36,13 @@ class WorkflowController extends Controller
         ]);
         $this->workflow->change($stage->activity, function (Activity $activity) use ($stage, $fields) {
             $stage = $activity->stages()->findOrFail($stage->id);
-            Workflow::require(Workflow::isConfigurable($stage), 'Daftar dokumen terkunci setelah keputusan tahap pertama.');
+            $missingPjumPrerequisite = $fields['kind'] === 'program'
+                && in_array($fields['name'], Workflow::missingPjumPrerequisites($stage), true);
+            Workflow::require(Workflow::isConfigurable($stage) || $missingPjumPrerequisite, 'Daftar dokumen terkunci setelah keputusan tahap pertama.');
             Workflow::require(! $stage->documents()->where('name', $fields['name'])->exists(), 'Nama dokumen sudah digunakan pada tahap ini.');
-            $stage->documents()->create($fields);
+            $stage->documents()->create($fields + [
+                'submission_type' => $missingPjumPrerequisite && $fields['name'] === 'Itinerary' ? Document::ITINERARY : null,
+            ]);
             $stage->update(['no_documents' => false]);
         });
 
@@ -158,6 +162,8 @@ class WorkflowController extends Controller
         $doc = $stage->documents()->findOrFail($document->id);
         $doc->setRelation('stage', $stage);
         Workflow::require(Workflow::canSubmit($doc), 'Dokumen belum dapat diajukan pada tahap atau status ini.');
+        $pending = Workflow::pendingPjumPrerequisites($doc);
+        Workflow::require($pending === [], 'Dokumen yang masih perlu disetujui sebelum mengajukan PJUM adalah '.implode(', ', array_keys($pending)).'.');
 
         return $doc;
     }

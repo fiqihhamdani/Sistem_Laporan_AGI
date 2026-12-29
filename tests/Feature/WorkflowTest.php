@@ -220,7 +220,7 @@ class WorkflowTest extends TestCase
     {
         $before = $this->activity->stage('before');
         $beforeDoc = $before->documents()->create(['name' => 'Dokumen persiapan', 'kind' => 'program']);
-        $financeDoc = $before->documents()->create(['name' => 'PJUM', 'kind' => 'finance']);
+        $financeDoc = $before->documents()->create(['name' => 'Bukti anggaran', 'kind' => 'finance']);
         $after = $this->activity->stage('after');
         $afterDoc = $after->documents()->create(['name' => 'Dokumen hasil', 'kind' => 'program']);
 
@@ -228,7 +228,7 @@ class WorkflowTest extends TestCase
         $this->upload($this->field, $financeDoc)->assertSessionHasNoErrors();
         $this->actingAs($this->mel)->get(route('dashboard', ['antrean' => 'before']))->assertOk()
             ->assertViewHas('queue', fn ($queue) => $queue->total() === 1)
-            ->assertSee('Periksa Dokumen persiapan')->assertDontSee('Periksa PJUM')
+            ->assertSee('Periksa Dokumen persiapan')->assertDontSee('Periksa Bukti anggaran')
             ->assertSee('data-review-sheet', false)
             ->assertSee(route('document.download', $beforeDoc->versions()->first()))
             ->assertSee(route('document.review', $beforeDoc));
@@ -401,7 +401,26 @@ class WorkflowTest extends TestCase
         $this->assertSame(['Laporan Hasil Kegiatan', 'Absensi', 'Dokumentasi', 'Catatan Lapangan atau Notulensi', 'Realisasi Biaya dan Bukti'],
             $activity->stage('after')->documents->pluck('name')->all());
 
-        $pjum = $activity->stage('before')->documents->firstWhere('name', 'PJUM');
+        $before = $activity->stage('before');
+        $pjum = $before->documents->firstWhere('name', 'PJUM');
+        $pjumUpload = route('document.submit', $pjum);
+        $this->actingAs($this->field)->get(route('activity', $activity))->assertOk()
+            ->assertSee('Pengajuan PJUM terkunci')->assertDontSee($pjumUpload);
+        $this->upload($this->field, $pjum)->assertSessionHasErrors([
+            'workflow' => 'Dokumen yang masih perlu disetujui sebelum mengajukan PJUM adalah Itinerary, Undangan, ToR.',
+        ]);
+        $this->assertSame('missing', $pjum->fresh()->state);
+        $this->assertCount(0, $pjum->versions);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $before->documents()->where('id', '!=', $pjum->id)->update(['state' => 'approved']);
+        $before->documents()->where('name', 'Undangan')->update(['state' => 'revision']);
+        $this->upload($this->lead, $pjum)->assertSessionHasErrors([
+            'workflow' => 'Dokumen yang masih perlu disetujui sebelum mengajukan PJUM adalah Undangan.',
+        ]);
+        $before->documents()->where('name', 'Undangan')->update(['state' => 'approved']);
+        $this->get(route('activity', $activity))->assertOk()
+            ->assertDontSee('Pengajuan PJUM terkunci')->assertSee($pjumUpload);
         $this->upload($this->field, $pjum)->assertSessionHasNoErrors();
         $this->review($this->manager, $pjum)->assertForbidden();
         $this->review($this->finance, $pjum)->assertSessionHasNoErrors();
@@ -410,6 +429,26 @@ class WorkflowTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame(4, $activity->stage('before')->documents()->count());
         $this->assertSame(0, $this->activity->stage('before')->documents()->count());
+    }
+
+    public function test_missing_pjum_prerequisites_can_be_added_to_a_returned_legacy_stage(): void
+    {
+        $before = $this->activity->stage('before');
+        $before->update(['state' => 'returned']);
+        $pjum = $before->documents()->create(['name' => 'PJUM', 'kind' => 'finance', 'state' => 'revision']);
+        $url = route('stage.requirement', $before);
+
+        $this->upload($this->field, $pjum)->assertSessionHasErrors('workflow');
+        $this->actingAs($this->lead)->post($url, ['name' => 'Itinerary', 'kind' => 'program'])->assertForbidden();
+        $this->actingAs($this->manager)->get(route('activity', $this->activity))->assertOk()->assertSee('Lengkapi prasyarat PJUM');
+        $this->post($url, ['name' => 'Dokumen lain', 'kind' => 'program'])->assertSessionHasErrors('workflow');
+        foreach (['Itinerary', 'Undangan', 'ToR'] as $name) {
+            $this->post($url, ['name' => $name, 'kind' => 'program'])->assertSessionHasNoErrors();
+        }
+        $this->assertSame(Document::ITINERARY, $before->documents()->where('name', 'Itinerary')->firstOrFail()->submission_type);
+        $this->assertSame('returned', $before->fresh()->state);
+        $this->assertSame('revision', $pjum->fresh()->state);
+        $this->upload($this->field, $pjum)->assertSessionHasErrors('workflow');
     }
 
     public function test_projects_require_an_existing_donor_and_donor_creation_opens_the_project_form(): void
@@ -436,6 +475,117 @@ class WorkflowTest extends TestCase
         $this->get(route('program', $program))->assertOk()->assertSee('Yayasan Pengujian');
         $this->post(route('activity.create', $program), ['name' => 'Kunjungan Hutan', 'code' => 'HU-01'])->assertSessionHasNoErrors();
         $this->get(route('activity', $program->activities()->firstOrFail()))->assertOk()->assertSee('Yayasan Pengujian');
+    }
+
+    public function test_project_matrix_connects_multiple_donors_locations_and_pics_without_changing_activity_access(): void
+    {
+        $this->program->update(['donor_id' => $this->donor->id, 'starts_on' => '2026-01-01', 'ends_on' => '2027-12-31']);
+        $this->actingAs($this->mel)->get(route('program.matrix.donor.new', $this->program))->assertOk()->assertSee('Simpan donor');
+        $this->post(route('program.matrix.donor.create', $this->program), ['name' => 'Donor pendamping'])
+            ->assertRedirect(route('program.matrix', $this->program));
+        $cofunder = Donor::query()->where('name', 'Donor pendamping')->firstOrFail();
+        $this->assertDatabaseCount('programs', 1);
+        $restrictedDonor = Donor::create(['name' => 'Donor proyek rahasia']);
+        Program::create(['name' => 'Proyek terbatas', 'donor_id' => $restrictedDonor->id]);
+        $outside = User::create([
+            'name' => 'PO Pendamping', 'email' => 'po-pendamping@akar.test',
+            'role' => Role::Field, 'password' => 'TestPassword123!',
+        ]);
+
+        $this->actingAs($this->mel)->get(route('program.matrix', $this->program))->assertOk()->assertSee('Donor tambahan');
+        $this->post(route('program.matrix.save', $this->program), [
+            'matrix_revision' => 0,
+            'primary_starts_on' => '2026-04-01', 'primary_ends_on' => '2027-04-30',
+            'fundings' => [3 => ['donor_id' => $cofunder->id, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31']],
+            'locations' => [
+                ['regency' => 'Lebong', 'village' => 'Desa Uji'],
+                ['regency' => 'Bengkulu Utara', 'district' => 'Enggano', 'village' => null],
+                ['regency' => null, 'district' => null, 'village' => null, 'details' => null],
+            ],
+            'pics' => [
+                ['role' => 'koord', 'user_id' => $this->lead->id],
+                ['role' => 'po', 'user_id' => $outside->id, 'note' => 'Safeguard'],
+                ['role' => 'po', 'user_id' => $this->field->id],
+                ['role' => 'finc', 'user_id' => $this->finance->id],
+                ['role' => 'mel', 'user_id' => $this->mel->id],
+            ],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('program', $this->program));
+
+        $this->assertDatabaseCount('program_fundings', 2);
+        $this->assertDatabaseCount('program_locations', 2);
+        $this->assertDatabaseCount('program_pics', 5);
+        $this->assertSame($this->donor->id, $this->program->fresh()->donor_id);
+        $this->assertSame('2026-01-01', $this->program->fresh()->starts_on->toDateString());
+        $this->assertSame([$this->lead->id], $this->program->users()->pluck('users.id')->all());
+        $this->assertSame(Role::Field, $outside->fresh()->role);
+
+        $this->actingAs($this->field)->get(route('program', $this->program))->assertOk()
+            ->assertSee($this->activity->name)->assertSee('30 April 2027')->assertSee('31 Desember 2027')
+            ->assertSee('Desa Uji, Lebong')->assertSee('Enggano, Bengkulu Utara')->assertSee('Safeguard')
+            ->assertDontSee('Atur matriks proyek');
+        foreach ([$this->donor, $cofunder] as $donor) {
+            $this->get(route('programs', ['donor' => $donor->id]))->assertOk()
+                ->assertSee(route('program', $this->program))->assertSee('1 proyek');
+        }
+        $this->get(route('donors'))->assertOk()->assertSee($cofunder->name)->assertDontSee('2 proyek')->assertDontSee($restrictedDonor->name);
+        $this->get(route('programs', ['donor' => $restrictedDonor->id]))->assertNotFound();
+        $this->actingAs($outside)->get(route('activity', $this->activity))->assertNotFound();
+        $this->get(route('program', $this->program))->assertNotFound();
+        $this->post(route('program.matrix.save', $this->program), ['matrix_revision' => 1])->assertForbidden();
+    }
+
+    public function test_project_matrix_validates_funding_and_pic_changes_and_rejects_stale_edits(): void
+    {
+        $this->program->update(['donor_id' => $this->donor->id]);
+        $extraDonor = Donor::create(['name' => 'Donor ekstra']);
+        $inactive = User::create([
+            'name' => 'Akun lama', 'email' => 'pic-lama@akar.test',
+            'role' => Role::Field, 'active' => false, 'password' => 'TestPassword123!',
+        ]);
+        $url = route('program.matrix.save', $this->program);
+
+        $this->actingAs($this->manager)->post($url, [
+            'matrix_revision' => 0,
+            'primary_starts_on' => '2026-01-01',
+            'fundings' => [
+                ['donor_id' => $this->donor->id],
+                ['donor_id' => $extraDonor->id, 'starts_on' => '2026-01-05', 'ends_on' => '2026-01-03'],
+            ],
+        ])->assertSessionHasErrors(['primary_ends_on', 'fundings.0.donor_id', 'fundings.1.ends_on']);
+        $this->post($url, [
+            'matrix_revision' => 0,
+            'fundings' => [['donor_id' => $extraDonor->id], ['donor_id' => $extraDonor->id]],
+        ])->assertSessionHasErrors(['fundings.0.donor_id', 'fundings.1.donor_id']);
+        $this->post($url, [
+            'matrix_revision' => 0,
+            'pics' => [
+                ['role' => 'koord', 'user_id' => $this->lead->id],
+                ['role' => 'koord', 'user_id' => $this->manager->id],
+                ['role' => 'po', 'user_id' => $inactive->id],
+                ['role' => 'mel', 'user_id' => $this->mel->id],
+                ['role' => 'mel', 'user_id' => $this->mel->id],
+            ],
+        ])->assertSessionHasErrors(['pics.1.role', 'pics.2.user_id', 'pics.4.user_id']);
+        $this->assertDatabaseCount('program_pics', 0);
+
+        $this->post($url, [
+            'matrix_revision' => 0,
+            'pics' => [['role' => 'po', 'user_id' => $this->field->id]],
+            'locations' => [['details' => str_repeat('a', 490)]],
+        ])->assertSessionHasNoErrors();
+        $this->field->update(['active' => false]);
+        $this->get(route('program.matrix', $this->program))->assertOk()->assertSee('(nonaktif)');
+        $this->post($url, [
+            'matrix_revision' => 1,
+            'pics' => [['role' => 'po', 'user_id' => $this->field->id]],
+        ])->assertSessionHasNoErrors();
+        $this->post($url, ['matrix_revision' => 1])->assertSessionHasErrors('matrix_revision');
+        $this->assertDatabaseCount('program_pics', 1);
+
+        $this->post(route('program.save', $this->program), ['donor_id' => $extraDonor->id, 'name' => $this->program->name])
+            ->assertSessionHasNoErrors();
+        $this->post($url, ['matrix_revision' => 2])->assertSessionHasErrors('matrix_revision');
+        $this->assertDatabaseCount('program_pics', 1);
     }
 
     public function test_donor_catalog_follows_project_access_and_existing_projects_can_be_linked(): void
@@ -534,12 +684,17 @@ class WorkflowTest extends TestCase
             ->assertSee('Mobil dinas')->assertSee('Wisma warga')->assertSee('09.00 WIB')->assertSee('10.00 WIB');
         $tor = $before->documents->firstWhere('name', 'ToR');
         $this->post(route('document.submit', $tor), ['form_data' => $plan])->assertSessionHasErrors('file');
-        foreach ($before->documents->where('id', '!=', $itinerary->id) as $document) {
+        $pjum = $before->documents->firstWhere('name', 'PJUM');
+        $prerequisites = $before->documents->where('id', '!=', $pjum->id);
+        foreach ($prerequisites->where('id', '!=', $itinerary->id) as $document) {
             $this->upload($this->field, $document)->assertSessionHasNoErrors();
         }
-        foreach ($before->documents as $document) {
-            $this->review($document->kind === 'finance' ? $this->finance : $this->manager, $document)->assertSessionHasNoErrors();
+        $this->upload($this->field, $pjum)->assertSessionHasErrors('workflow');
+        foreach ($prerequisites as $document) {
+            $this->review($this->manager, $document)->assertSessionHasNoErrors();
         }
+        $this->upload($this->field, $pjum)->assertSessionHasNoErrors();
+        $this->review($this->finance, $pjum)->assertSessionHasNoErrors();
         $this->decide($this->director, $before)->assertSessionHasErrors('workflow');
         $this->decide($this->manager, $before)->assertSessionHasNoErrors();
         $this->decide($this->mel, $before)->assertSessionHasErrors('workflow');

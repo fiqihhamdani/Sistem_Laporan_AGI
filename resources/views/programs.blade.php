@@ -28,7 +28,7 @@
             <div class="panel">
                 @forelse($programs as $program)
                     <a class="directory-row" href="{{ route('program', $program) }}">
-                        <span class="project-directory-name"><strong>{{ $program->name }}</strong><small class="muted">{{ $program->donor?->name ?? 'Donor belum ditetapkan' }}</small></span>
+                        <span class="project-directory-name"><strong>{{ $program->name }}</strong><small class="muted">{{ $program->fundings->pluck('donor.name')->prepend($program->donor?->name)->filter()->unique()->join(', ') ?: 'Donor belum ditetapkan' }}</small></span>
                         <span class="summary-meta">{{ $program->activities_count }} kegiatan <x-icon name="arrow" :size="18" /></span>
                     </a>
                 @empty

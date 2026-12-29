@@ -9,21 +9,35 @@
                 <a class="button primary" href="{{ route('activity.new', $program) }}"><x-icon name="plus" :size="18" /> Kegiatan baru</a>
             @endcan
     </x-cinematic.page-heading>
+    @can('assign', \App\Models\Program::class)
+        <p class="matrix-action"><a class="button secondary" href="{{ route('program.matrix', $program) }}">Atur matriks proyek</a></p>
+    @endcan
     <div class="catalog-layout">
         <aside class="form-stack" aria-label="Informasi proyek">
-            <section class="panel catalog-filters" aria-labelledby="program-team-title">
-                <h2 id="program-team-title">Donor dan tim proyek</h2>
-                <dl>
-                    <dt>Donor</dt>
-                    <dd>
-                        @if($program->donor)
-                            <a class="text-link" href="{{ route('programs', ['donor' => $program->donor_id]) }}">{{ $program->donor->name }}</a>
-                        @else
-                            Belum ditetapkan
-                        @endif
-                    </dd>
-                    <dt>Kepala Program Kerja</dt><dd>{{ $program->heads->pluck('name')->join(', ') ?: 'Belum ditunjuk' }}</dd>
-                </dl>
+            <section class="panel catalog-filters" aria-labelledby="program-funding-title">
+                <h2 id="program-funding-title">Pendanaan</h2>
+                @if($program->donor)
+                    <dl>
+                        <div>
+                            <dt>Donor utama</dt>
+                            <dd>
+                                <a class="text-link" href="{{ route('programs', ['donor' => $program->donor_id]) }}">{{ $program->donor->name }}</a>
+                                <x-project-matrix.funding-period :funding="$program->fundings->firstWhere('donor_id', $program->donor_id)" />
+                            </dd>
+                        </div>
+                        @foreach($program->fundings->where('donor_id', '!=', $program->donor_id) as $funding)
+                            <div>
+                                <dt>Donor tambahan</dt>
+                                <dd>
+                                    <a class="text-link" href="{{ route('programs', ['donor' => $funding->donor_id]) }}">{{ $funding->donor->name }}</a>
+                                    <x-project-matrix.funding-period :funding="$funding" />
+                                </dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                @else
+                    <p class="muted">Belum ditetapkan.</p>
+                @endif
             </section>
             <section class="panel catalog-filters" aria-labelledby="project-period-title">
                 <h2 id="project-period-title">Periode proyek</h2>
@@ -36,6 +50,43 @@
                 @else
                     <p class="muted">Tanggal proyek belum ditetapkan.</p>
                 @endif
+            </section>
+            <section class="panel catalog-filters" aria-labelledby="project-locations-title">
+                <h2 id="project-locations-title">Lokasi proyek</h2>
+                <ul class="matrix-list">
+                    @forelse($program->locations as $location)
+                        <li>
+                            {{ collect([$location->village, $location->district, $location->regency])->filter(fn ($value) => filled($value))->join(', ') }}
+                            @if($location->details)<span class="matrix-note">{{ $location->details }}</span>@endif
+                        </li>
+                    @empty
+                        <li class="muted">Lokasi belum dicatat.</li>
+                    @endforelse
+                </ul>
+            </section>
+            <section class="panel catalog-filters" aria-labelledby="program-team-title">
+                <h2 id="program-team-title">Tim proyek</h2>
+                <dl>
+                    <div><dt>Kepala Program Kerja</dt><dd>{{ $program->heads->pluck('name')->join(', ') ?: 'Belum ditunjuk' }}</dd></div>
+                    @php $pics = $program->pics->groupBy('role'); @endphp
+                    @foreach(\App\Models\ProgramPic::ROLES as $role => $label)
+                        <div>
+                            <dt>{{ $label }}</dt>
+                            <dd>
+                                <ul class="matrix-list">
+                                    @forelse($pics->get($role, []) as $pic)
+                                        <li>
+                                            {{ $pic->user->name }}@unless($pic->user->active) <small class="muted">(nonaktif)</small>@endunless
+                                            @if($pic->note)<span class="matrix-note">{{ $pic->note }}</span>@endif
+                                        </li>
+                                    @empty
+                                        <li class="muted">Belum ditunjuk</li>
+                                    @endforelse
+                                </ul>
+                            </dd>
+                        </div>
+                    @endforeach
+                </dl>
             </section>
         </aside>
     <section class="catalog-main" aria-labelledby="program-activities-title">

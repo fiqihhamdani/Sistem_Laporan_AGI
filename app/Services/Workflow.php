@@ -57,4 +57,44 @@ class Workflow
             && in_array($doc->stage->state, ['open', 'returned'], true)
             && in_array($doc->state, ['missing', 'revision'], true);
     }
+
+    /** @return array<string, Document|null> */
+    public static function pendingPjumPrerequisites(Document $document): array
+    {
+        $stage = $document->stage;
+        if ($stage->phase !== 'before' || ! self::isPjum($document)) {
+            return [];
+        }
+
+        $documents = $stage->documents->keyBy(fn (Document $entry) => mb_strtolower(trim($entry->name)));
+        $prerequisites = [
+            'Itinerary' => $stage->documents->firstWhere('submission_type', Document::ITINERARY) ?? $documents->get('itinerary'),
+            'Undangan' => $documents->get('undangan'),
+            'ToR' => $documents->get('tor'),
+        ];
+
+        return array_filter($prerequisites, fn (?Document $entry) => $entry?->state !== 'approved');
+    }
+
+    /** @return list<string> */
+    public static function missingPjumPrerequisites(Stage $stage): array
+    {
+        if ($stage->phase !== 'before' || ! in_array($stage->state, ['open', 'returned'], true)) {
+            return [];
+        }
+
+        $pjum = $stage->documents->first(fn (Document $entry) => self::isPjum($entry)
+            && in_array($entry->state, ['missing', 'revision'], true));
+        if ($pjum === null) {
+            return [];
+        }
+        $pjum->setRelation('stage', $stage);
+
+        return array_keys(array_filter(self::pendingPjumPrerequisites($pjum), fn (?Document $entry) => $entry === null));
+    }
+
+    private static function isPjum(Document $document): bool
+    {
+        return strcasecmp(trim($document->name), 'PJUM') === 0;
+    }
 }

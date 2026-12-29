@@ -239,8 +239,8 @@ class MonitoringController extends Controller
         abort_if($request->filled('donor') && $selectedDonor === null, 404);
         $programs = Program::visibleTo($user)
             ->when($search !== '', fn ($q) => $q->where('name', 'like', "%$search%"))
-            ->when($selectedDonor, fn ($programs) => $programs->whereBelongsTo($selectedDonor))
-            ->with('donor')
+            ->when($selectedDonor, fn ($programs) => $programs->fundedBy($selectedDonor))
+            ->with('donor', 'fundings.donor')
             ->withCount(['activities' => fn ($activities) => $activities->visibleTo($user)])
             ->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
 
@@ -281,6 +281,9 @@ class MonitoringController extends Controller
             'activities' => fn ($activities) => $activities->visibleTo($request->user())->with('stages.documents'),
             'heads',
             'donor',
+            'fundings.donor',
+            'locations',
+            'pics.user',
         ]);
         $activities = $program->activities;
 

@@ -51,7 +51,11 @@ class ManagementController extends Controller
                 'ends_on.required_with' => 'Isi tanggal selesai proyek jika tanggal mulai diisi.',
                 'ends_on.after_or_equal' => 'Tanggal selesai proyek tidak boleh lebih awal dari tanggal mulai proyek.',
             ]);
-            $current->fill($fields)->save();
+            $current->fill($fields);
+            if ($current->exists && $current->isDirty('donor_id')) {
+                $current->matrix_revision++;
+            }
+            $current->save();
 
             return $current;
         });

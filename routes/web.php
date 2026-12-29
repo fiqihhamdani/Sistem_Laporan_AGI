@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DonorController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\MonitoringController;
+use App\Http\Controllers\ProjectMatrixController;
 use App\Http\Controllers\WorkflowController;
 use App\Http\Middleware\ActiveAccount;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,11 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/donor', [DonorController::class, 'index'])->name('donors');
     Route::get('/donor/baru', [DonorController::class, 'create'])->name('donor.new');
     Route::post('/donor', [DonorController::class, 'store'])->name('donor.create');
+
+    Route::get('/proyek/{program}/matriks', [ProjectMatrixController::class, 'edit'])->name('program.matrix');
+    Route::post('/proyek/{program}/matriks', [ProjectMatrixController::class, 'update'])->name('program.matrix.save');
+    Route::get('/proyek/{program}/matriks/donor/baru', [DonorController::class, 'create'])->name('program.matrix.donor.new');
+    Route::post('/proyek/{program}/matriks/donor', [DonorController::class, 'store'])->name('program.matrix.donor.create');
 
     foreach (['proyek' => '', 'program' => 'legacy.'] as $path => $prefix) {
         Route::prefix($path)->name($prefix)->group(function () {

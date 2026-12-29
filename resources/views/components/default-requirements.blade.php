@@ -17,7 +17,7 @@
                         @if($type === \App\Models\Document::REALIZATION)
                             <small>Form + bukti · Tim Keuangan</small>
                         @elseif($requirement['kind'] === 'finance')
-                            <small>Verifikasi Tim Keuangan</small>
+                            <small>Verifikasi Tim Keuangan · setelah Itinerary, Undangan, dan ToR disetujui</small>
                         @elseif($type === \App\Models\Document::PHOTOS)
                             <small>Maks. {{ \App\Models\Document::MAX_PHOTOS }} foto JPG</small>
                         @elseif($type === \App\Models\Document::FIELD_NOTES)

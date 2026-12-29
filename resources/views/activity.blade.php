@@ -4,6 +4,7 @@
         $manager = $user->role === \App\Enums\Role::Program;
         $team = $user->role->isAssignedTeam();
         $configurable = $manager && \App\Services\Workflow::isConfigurable($stage);
+        $missingPjumPrerequisites = $manager && !$configurable ? \App\Services\Workflow::missingPjumPrerequisites($stage) : [];
         $canDecide = \App\Services\Workflow::canDecide($user, $stage);
     @endphp
     <div class="activity-context">
@@ -80,7 +81,9 @@
             <div class="panel doc-list">
                 @forelse($stage->documents as $document)
                     @php
-                        $canUpload = $team && \App\Services\Workflow::canSubmit($document);
+                        $canSubmit = \App\Services\Workflow::canSubmit($document);
+                        $pendingPjum = $canSubmit ? \App\Services\Workflow::pendingPjumPrerequisites($document) : [];
+                        $canUpload = $team && $canSubmit && $pendingPjum === [];
                         $canApprove = $stage->isActive() && $stage->state !== 'approved' && $document->state === 'pending'
                             && $user->can('review', $document);
                         $version = $document->versions->first();
@@ -119,6 +122,24 @@
                                 <div><dt>Tenggat</dt><dd>{{ ($document->deadline ?? $activity->deadline)?->translatedFormat('d F Y') ?? '—' }}</dd></div>
                             </dl>
                             @if($document->revision_note)<div class="revision-note"><strong>{{ $document->name }} perlu direvisi</strong><p>{{ $document->revision_note }}</p></div>@endif
+                            @if($pendingPjum !== [])
+                                <div class="revision-note">
+                                    <strong>Pengajuan PJUM terkunci</strong>
+                                    <p>Ajukan PJUM setelah dokumen berikut disetujui.</p>
+                                    <ul class="list-disc list-inside">
+                                        @foreach($pendingPjum as $name => $prerequisite)
+                                            <li>
+                                                @if($prerequisite)
+                                                    <a class="text-link" href="#dokumen-{{ $prerequisite->id }}">{{ $name }}</a>
+                                                    · {{ \App\Models\Document::STATUSES[$prerequisite->state] }}
+                                                @else
+                                                    {{ $name }} · Belum ada di daftar dokumen
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
                             @if($canUpload && $formSchema)
                                 <x-document-form :$document :$formSchema :$activity :$version :$failedUpload :$uploadLimit :$fieldTeam />
                             @endif
@@ -210,15 +231,29 @@
                     <p class="empty">{{ $stage->no_documents ? 'Tahap ini ditetapkan tanpa dokumen wajib.' : 'Daftar dokumen belum ditetapkan oleh Manager Program.' }}</p>
                 @endforelse
             </div>
-            @if($configurable)
+            @if($configurable || $missingPjumPrerequisites !== [])
                 <details class="panel requirement">
-                    <summary><strong><x-icon name="plus" :size="17" /> Tambah dokumen wajib</strong><x-icon name="down" :size="17" /></summary>
+                    <summary><strong><x-icon name="plus" :size="17" /> {{ $configurable ? 'Tambah dokumen wajib' : 'Lengkapi prasyarat PJUM' }}</strong><x-icon name="down" :size="17" /></summary>
                     <div class="details-body">
                         <form class="form-stack" method="post" action="{{ route('stage.requirement', $stage) }}">
                             @csrf
-                            <label>Nama dokumen<input name="name" required maxlength="160"></label>
+                            @if($configurable)
+                                <label>Nama dokumen<input name="name" required maxlength="160"></label>
+                            @else
+                                <label>Nama dokumen
+                                    <select name="name" required>
+                                        @foreach($missingPjumPrerequisites as $name)
+                                            <option value="{{ $name }}">{{ $name }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                            @endif
                             <div class="form-grid">
-                                <label>Jenis<select name="kind"><option value="program">Proyek</option><option value="finance">Keuangan</option></select></label>
+                                @if($configurable)
+                                    <label>Jenis<select name="kind"><option value="program">Proyek</option><option value="finance">Keuangan</option></select></label>
+                                @else
+                                    <input type="hidden" name="kind" value="program">
+                                @endif
                                 <label>Tenggat (opsional)<input type="date" name="deadline"></label>
                             </div>
                             <button class="button primary">Tambah dokumen</button>

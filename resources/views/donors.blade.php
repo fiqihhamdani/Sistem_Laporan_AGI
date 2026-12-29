@@ -11,7 +11,7 @@
             @forelse($donors as $donor)
                 <a class="directory-row" href="{{ route('programs', ['donor' => $donor->id]) }}">
                     <strong>{{ $donor->name }}</strong>
-                    <span class="summary-meta">{{ $donor->programs_count }} proyek <x-icon name="arrow" :size="18" /></span>
+                    <span class="summary-meta">{{ $donor->programs_count + $donor->additional_programs_count }} proyek <x-icon name="arrow" :size="18" /></span>
                 </a>
             @empty
                 <p class="empty">Belum ada donor yang dapat Anda akses.</p>
