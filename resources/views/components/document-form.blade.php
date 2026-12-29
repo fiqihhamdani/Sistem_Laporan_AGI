@@ -62,8 +62,9 @@
                         @endif
                     </fieldset>
                 @else
-                    <x-document-form-field :name="'form_data['.$key.']'" :$field :value="$data[$key] ?? null"
-                        :error-field="$failedUpload ? 'form_data.'.$key : null" :required="$field[2]" />
+                    @php $projectDonor = $key === 'donor' ? $activity->program->donor?->name : null; @endphp
+                    <x-document-form-field :name="'form_data['.$key.']'" :$field :value="$projectDonor ?? $data[$key] ?? null"
+                        :readonly="$projectDonor !== null" :error-field="$failedUpload ? 'form_data.'.$key : null" :required="$field[2]" />
                 @endif
             @endforeach
         </div>

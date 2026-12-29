@@ -3,7 +3,8 @@
     $user = auth()->user();
     $links = [
         ['dashboard', 'Dasbor', $section === 'Dasbor'],
-        ['programs', 'Program', $section === 'Program' || request()->routeIs('program.*')],
+        ['donors', 'Donor', $section === 'Donor'],
+        ['programs', 'Proyek', $section === 'Proyek' || request()->routeIs('program.*', 'legacy.program.*')],
         ['activities', 'Kegiatan', $section === 'Kegiatan' || request()->routeIs('activity.*')],
     ];
     if ($user->role === \App\Enums\Role::Mel) {

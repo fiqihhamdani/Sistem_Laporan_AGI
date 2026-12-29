@@ -6,7 +6,7 @@
     @endforeach
     <label for="{{ $inputId }}" class="sr-only">{{ $label }}</label>
     <select name="program" id="{{ $inputId }}">
-        <option value="">Semua program</option>
+        <option value="">Semua proyek</option>
         @foreach($programs as $program)
             <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->name }}</option>
         @endforeach

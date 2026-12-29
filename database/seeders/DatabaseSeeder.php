@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Role;
 use App\Models\Document;
+use App\Models\Donor;
 use App\Models\Program;
 use App\Models\Stage;
 use App\Models\User;
@@ -40,13 +41,16 @@ class DatabaseSeeder extends Seeder
                 ['name' => $names[$role->value], 'role' => $role, 'password' => $password],
             );
         }
+        $donor = Donor::firstOrCreate(['name' => 'Donor Contoh AGI']);
         $first = Program::firstOrCreate(['code' => '30.30'], [
             'name' => 'Penguatan Organisasi Masyarakat Sipil',
             'description' => 'Penguatan kapasitas organisasi dan pendampingan tata kelola di tingkat komunitas.',
+            'donor_id' => $donor->id,
         ]);
         $second = Program::firstOrCreate(['code' => '40.10'], [
             'name' => 'Pengelolaan Sumber Daya Alam',
             'description' => 'Pendampingan komunitas dalam pengelolaan hutan dan sumber daya alam.',
+            'donor_id' => $donor->id,
         ]);
         if ($first->wasRecentlyCreated) {
             $first->users()->attach($accounts['lead']->id);
@@ -63,7 +67,7 @@ class DatabaseSeeder extends Seeder
             $this->finalize($evaluation->stage('before'), $accounts);
             $this->document($evaluation->stage('after'), 'Notulensi Evaluasi', 'program', 'missing', $accounts);
 
-            $coordination = $this->activity($first, 'KOR-01', 'Koordinasi Tim Program', 'Kota Bengkulu', 22);
+            $coordination = $this->activity($first, 'KOR-01', 'Koordinasi Tim Proyek', 'Kota Bengkulu', 22);
             $this->document($coordination->stage('before'), 'Rencana Koordinasi', 'program', 'approved', $accounts);
             $this->document($coordination->stage('before'), 'Rencana Biaya Pertemuan', 'finance', 'approved', $accounts);
 

@@ -5,7 +5,7 @@
     $pendingDocuments = $documents->sum('total') - $documents->sum('approved');
     $approvalCount = $visualization['approvals']['manager'] + $visualization['approvals']['director'];
     $cards = [
-        ['Total kegiatan', $total, $visualization['programs']->count().' program', 'calendar', route('activities', $scope)],
+        ['Total kegiatan', $total, $visualization['programs']->count().' proyek', 'calendar', route('activities', $scope)],
         ['Kegiatan selesai', $counts['done'], 'Dari '.$total.' kegiatan', 'check', route('activities', $scope + ['status' => 'done'])],
         ['Dokumen belum disetujui', $pendingDocuments, 'Dari '.$documents->sum('total').' dokumen wajib', 'file', '#monitoring-documents-title'],
         ['Tahap menunggu persetujuan', $approvalCount, 'Manager atau Direktur', 'clock', '#monitoring-approvals-title'],

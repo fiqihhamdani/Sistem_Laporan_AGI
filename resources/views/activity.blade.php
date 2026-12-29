@@ -35,6 +35,7 @@
             @endcan
         </div>
         <div><dt>Lokasi</dt><dd class="activity-location-detail">{{ $activity->locationLabel() ?: 'Belum ditetapkan' }}</dd></div>
+        <div><dt>Donor</dt><dd>{{ $activity->program->donor?->name ?? 'Belum ditetapkan' }}</dd></div>
         <div><dt>Tenggat</dt><dd>{{ $activity->deadline?->translatedFormat('d F Y') ?? '—' }}</dd></div>
         <div>
             <dt>Tim lapangan</dt>
@@ -92,7 +93,7 @@
                             <span class="doc-name">
                                 <strong>{{ $document->name }}</strong>
                                 <small>
-                                    {{ $document->kind === 'finance' ? 'Keuangan' : 'Program' }}
+                                    {{ $document->kind === 'finance' ? 'Keuangan' : 'Proyek' }}
                                     @if($version) · Versi {{ $version->number }} @endif
                                     @if($document->submission_type === \App\Models\Document::PHOTOS)
                                         · {{ $version ? (1 + $version->attachments->count()).' foto' : 'Maks. '.\App\Models\Document::MAX_PHOTOS.' foto JPG' }}
@@ -112,7 +113,7 @@
                             <dl class="doc-meta">
                                 <div><dt>Penanggung jawab saat ini</dt><dd>{{ match($document->state) {
                                     'pending' => $document->reviewerLabel(),
-                                    'missing', 'revision' => 'Tim program',
+                                    'missing', 'revision' => 'Tim proyek',
                                     default => 'Pemeriksaan selesai',
                                 } }}</dd></div>
                                 <div><dt>Tenggat</dt><dd>{{ ($document->deadline ?? $activity->deadline)?->translatedFormat('d F Y') ?? '—' }}</dd></div>
@@ -217,7 +218,7 @@
                             @csrf
                             <label>Nama dokumen<input name="name" required maxlength="160"></label>
                             <div class="form-grid">
-                                <label>Jenis<select name="kind"><option value="program">Program</option><option value="finance">Keuangan</option></select></label>
+                                <label>Jenis<select name="kind"><option value="program">Proyek</option><option value="finance">Keuangan</option></select></label>
                                 <label>Tenggat (opsional)<input type="date" name="deadline"></label>
                             </div>
                             <button class="button primary">Tambah dokumen</button>

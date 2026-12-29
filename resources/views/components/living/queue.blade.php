@@ -7,7 +7,7 @@
     </div>
     @if($isMel && count($programs) > 1)
         <x-living.program-filter :$programs :$selectedProgram fragment="tindak-lanjut" input-id="review-program"
-            label="Program untuk antrean pemeriksaan" :filters="$queueFilter === 'all' ? [] : ['antrean' => $queueFilter]" />
+            label="Proyek untuk antrean pemeriksaan" :filters="$queueFilter === 'all' ? [] : ['antrean' => $queueFilter]" />
     @endif
     @if($queueOptions !== [])
         <nav class="review-filters" aria-label="Filter antrean">
@@ -21,7 +21,7 @@
     @endif
     <div class="table-wrap task-surface">
         <table class="task-table">
-            <thead><tr><th scope="col">Tindak lanjut</th><th scope="col">Program &amp; kegiatan</th><th scope="col">Penanggung jawab</th><th scope="col">Tenggat</th><th scope="col">Tindakan</th></tr></thead>
+            <thead><tr><th scope="col">Tindak lanjut</th><th scope="col">Proyek &amp; kegiatan</th><th scope="col">Penanggung jawab</th><th scope="col">Tenggat</th><th scope="col">Tindakan</th></tr></thead>
             <tbody>
                 @forelse($queue as [$program, $activity, $stage, $title, $owner, $deadline, $document])
                     @php

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ActivityPlanningController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DonorController;
 use App\Http\Controllers\ManagementController;
 use App\Http\Controllers\MonitoringController;
 use App\Http\Controllers\WorkflowController;
@@ -17,16 +18,29 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::view('/akun', 'account')->name('account');
     Route::post('/akun', [AuthController::class, 'password'])->name('account.password');
 
-    Route::get('/program', [MonitoringController::class, 'programs'])->name('programs');
-    Route::get('/program/baru', [ManagementController::class, 'programForm'])->name('program.new');
-    Route::post('/program', [ManagementController::class, 'saveProgram'])->name('program.create');
-    Route::get('/program/{program}', [MonitoringController::class, 'program'])->name('program');
-    Route::get('/program/{program}/hapus', [ManagementController::class, 'confirmProgramDeletion'])->name('program.delete');
-    Route::delete('/program/{program}', [ManagementController::class, 'deleteProgram'])->name('program.destroy');
-    Route::get('/program/{program}/ubah', [ManagementController::class, 'programForm'])->name('program.edit');
-    Route::post('/program/{program}/ubah', [ManagementController::class, 'saveProgram'])->name('program.save');
-    Route::get('/program/{program}/tim', [ManagementController::class, 'assignForm'])->name('program.team');
-    Route::post('/program/{program}/tim', [ManagementController::class, 'assign'])->name('program.assign');
+    Route::get('/donor', [DonorController::class, 'index'])->name('donors');
+    Route::get('/donor/baru', [DonorController::class, 'create'])->name('donor.new');
+    Route::post('/donor', [DonorController::class, 'store'])->name('donor.create');
+
+    foreach (['proyek' => '', 'program' => 'legacy.'] as $path => $prefix) {
+        Route::prefix($path)->name($prefix)->group(function () {
+            Route::get('/', [MonitoringController::class, 'programs'])->name('programs');
+            Route::get('/baru', [ManagementController::class, 'programForm'])->name('program.new');
+            Route::post('/', [ManagementController::class, 'saveProgram'])->name('program.create');
+            Route::get('/{program}', [MonitoringController::class, 'program'])->name('program');
+            Route::get('/{program}/hapus', [ManagementController::class, 'confirmProgramDeletion'])->name('program.delete');
+            Route::delete('/{program}', [ManagementController::class, 'deleteProgram'])->name('program.destroy');
+            Route::get('/{program}/ubah', [ManagementController::class, 'programForm'])->name('program.edit');
+            Route::post('/{program}/ubah', [ManagementController::class, 'saveProgram'])->name('program.save');
+            Route::get('/{program}/tim', [ManagementController::class, 'assignForm'])->name('program.team');
+            Route::post('/{program}/tim', [ManagementController::class, 'assign'])->name('program.assign');
+
+            Route::get('/{program}/kegiatan/baru', [ManagementController::class, 'activityForm'])->name('activity.new');
+            Route::post('/{program}/kegiatan', [ManagementController::class, 'saveActivity'])->name('activity.create');
+            Route::get('/{program}/kegiatan/{activity}/ubah', [ManagementController::class, 'activityForm'])->name('activity.edit');
+            Route::post('/{program}/kegiatan/{activity}/ubah', [ManagementController::class, 'saveActivity'])->name('activity.save');
+        });
+    }
 
     Route::get('/kegiatan', [MonitoringController::class, 'activities'])->name('activities');
     Route::get('/kegiatan/{activity}', [MonitoringController::class, 'activity'])->name('activity');
@@ -38,10 +52,6 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::post('/kegiatan/{activity}/tim-lapangan', [ActivityPlanningController::class, 'saveTeam'])->name('activity.team.save');
     Route::get('/kegiatan/{activity}/hapus', [ManagementController::class, 'confirmActivityDeletion'])->name('activity.delete');
     Route::delete('/kegiatan/{activity}', [ManagementController::class, 'deleteActivity'])->name('activity.destroy');
-    Route::get('/program/{program}/kegiatan/baru', [ManagementController::class, 'activityForm'])->name('activity.new');
-    Route::post('/program/{program}/kegiatan', [ManagementController::class, 'saveActivity'])->name('activity.create');
-    Route::get('/program/{program}/kegiatan/{activity}/ubah', [ManagementController::class, 'activityForm'])->name('activity.edit');
-    Route::post('/program/{program}/kegiatan/{activity}/ubah', [ManagementController::class, 'saveActivity'])->name('activity.save');
     Route::post('/kegiatan/{activity}/{action}', [WorkflowController::class, 'lifecycle'])->whereIn('action', ['start', 'end'])->name('activity.lifecycle');
 
     Route::post('/tahap/{stage}/dokumen', [WorkflowController::class, 'requirement'])->name('stage.requirement');

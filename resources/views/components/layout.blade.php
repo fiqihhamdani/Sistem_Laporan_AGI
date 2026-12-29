@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Pelaporan kegiatan dan pemantauan program Akar Global Inisiatif.">
+    <meta name="description" content="Pelaporan kegiatan dan pemantauan proyek Akar Global Inisiatif.">
     <title>{{ $title }} · Akar Global Inisiatif</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

@@ -165,6 +165,9 @@ class DocumentForms
         $request->merge(['form_data' => $data]);
         $validated = $request->validate($rules, [], $labels)['form_data'];
         if ($type === Document::ITINERARY) {
+            if ($donor = $doc->stage->activity->program->donor) {
+                $validated['donor'] = $donor->name;
+            }
             $validated['members'] = array_map(
                 fn ($id) => ['id' => (int) $id, 'name' => $members->get((int) $id)->name],
                 $validated['members'] ?? [],

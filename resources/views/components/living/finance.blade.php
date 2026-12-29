@@ -15,9 +15,9 @@
     @if($programs->count() > 1)
         <form class="monitoring-filter finance-filter" method="get" action="{{ route('dashboard') }}#tindak-lanjut">
             <input type="hidden" name="keuangan" value="{{ $state }}">
-            <label for="finance-program" class="sr-only">Program untuk antrean keuangan</label>
+            <label for="finance-program" class="sr-only">Proyek untuk antrean keuangan</label>
             <select name="program" id="finance-program">
-                <option value="">Semua program</option>
+                <option value="">Semua proyek</option>
                 @foreach($programs as $program)
                     <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->name }}</option>
                 @endforeach

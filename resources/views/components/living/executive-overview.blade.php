@@ -21,7 +21,7 @@
     };
 @endphp
 <x-cinematic.overview :role="auth()->user()->role->label()" heading="Dasbor pelaporan"
-    :scope-label="($selectedProgram?->name ?? $programCount.' program').' · '.$activityCount.' kegiatan'"
+    :scope-label="($selectedProgram?->name ?? $programCount.' proyek').' · '.$activityCount.' kegiatan'"
     :$value :$metric :$rows summary-title="Ringkasan pelaporan" :$ratio>
     <a class="button primary" href="{{ $leadUrl }}">{{ $label }} <x-icon name="arrow" :size="17" /></a>
     <a class="button secondary" href="#alur-pelaporan">Alur pelaporan <x-icon name="down" :size="17" /></a>

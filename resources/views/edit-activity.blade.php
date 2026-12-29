@@ -1,6 +1,6 @@
 <x-layout :title="$activity->exists ? 'Ubah kegiatan' : 'Kegiatan baru'" section="Kegiatan">
     <header class="activity-entry-heading">
-        <a class="back-link" href="{{ route('program', $program) }}" aria-label="Kembali ke program {{ $program->name }}">
+        <a class="back-link" href="{{ route('program', $program) }}" aria-label="Kembali ke proyek {{ $program->name }}">
             <span aria-hidden="true">←</span><span>{{ $program->name }}</span>
         </a>
         <h1>{{ $activity->exists ? 'Ubah kegiatan' : 'Kegiatan baru' }}</h1>
@@ -14,7 +14,7 @@
                     <label for="activity-code">Kode kegiatan</label>
                     <input id="activity-code" name="code" value="{{ old('code', $activity->code) }}" required maxlength="32"
                         aria-describedby="{{ $errors->has('code') ? 'code-help code-error' : 'code-help' }}" @error('code') aria-invalid="true" @enderror>
-                    <small id="code-help" class="muted">Unik dalam program ini.</small>
+                    <small id="code-help" class="muted">Unik dalam proyek ini.</small>
                     <x-field-error name="code" />
                 </div>
                 <div class="entry-field">

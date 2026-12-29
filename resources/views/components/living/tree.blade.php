@@ -3,12 +3,12 @@
 <section class="section living-tree" id="pohon-program" aria-labelledby="living-tree-title">
     <header class="section-heading">
         <div>
-            <h2 id="living-tree-title">Pohon program</h2>
-            <p>Buka program untuk menelusuri cabang kegiatan, tahap persetujuan, dan dokumen wajib.</p>
+            <h2 id="living-tree-title">Pohon proyek</h2>
+            <p>Buka proyek untuk menelusuri cabang kegiatan, tahap persetujuan, dan dokumen wajib.</p>
         </div>
     </header>
-    <ul class="tree-key" aria-label="Legenda pohon program">
-        <li data-kind="root">Akar · Program</li>
+    <ul class="tree-key" aria-label="Legenda pohon proyek">
+        <li data-kind="root">Akar · Proyek</li>
         <li data-kind="branch">Cabang · Kegiatan</li>
         <li data-kind="twig">Ranting · Tahap</li>
         <li data-kind="leaf">Daun · Dokumen</li>
@@ -23,7 +23,7 @@
             </summary>
             <div class="tree-graphic" data-tree-graphic hidden aria-hidden="true"></div>
             <div class="tree-content">
-                <a class="text-link" href="{{ route('program', $program) }}" data-tree-root>Buka program <x-icon name="arrow" :size="15" /></a>
+                <a class="text-link" href="{{ route('program', $program) }}" data-tree-root>Buka proyek <x-icon name="arrow" :size="15" /></a>
                 <ul class="tree-list" data-tree-list>
                     @forelse($program->activities as $activity)
                         @php $activityStatus = $activity->status(); @endphp
@@ -66,12 +66,12 @@
                             </details>
                         </li>
                     @empty
-                        <li class="muted">Program ini belum memiliki kegiatan.</li>
+                        <li class="muted">Proyek ini belum memiliki kegiatan.</li>
                     @endforelse
                 </ul>
             </div>
         </details>
     @empty
-        <p class="empty">Belum ada program yang dapat ditampilkan.</p>
+        <p class="empty">Belum ada proyek yang dapat ditampilkan.</p>
     @endforelse
 </section>

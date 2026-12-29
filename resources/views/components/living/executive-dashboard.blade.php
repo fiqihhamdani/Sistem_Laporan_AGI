@@ -42,13 +42,13 @@
     <section class="atlas-comparison" id="progres-program" aria-labelledby="atlas-comparison-title">
         <header class="atlas-section-head">
             <div>
-                <h2 id="atlas-comparison-title">Progres program</h2>
-                <p>{{ $reportPeriod ? 'Jadwal mulai pada '.$reportPeriod->translatedFormat('F Y') : 'Status kegiatan pada program yang dipilih' }}</p>
+                <h2 id="atlas-comparison-title">Progres proyek</h2>
+                <p>{{ $reportPeriod ? 'Jadwal mulai pada '.$reportPeriod->translatedFormat('F Y') : 'Status kegiatan pada proyek yang dipilih' }}</p>
             </div>
             <form class="atlas-filters" method="get" action="{{ route('dashboard') }}#progres-program">
-                <label>Program
+                <label>Proyek
                     <select name="program">
-                        <option value="">Semua program</option>
+                        <option value="">Semua proyek</option>
                         @foreach($programOptions as $option)
                             <option value="{{ $option->id }}" @selected($selectedProgram?->is($option))>{{ $option->name }}</option>
                         @endforeach
@@ -60,7 +60,7 @@
             </form>
         </header>
         @if($comparison === [])
-            <p class="empty">Belum ada program yang dapat ditampilkan.</p>
+            <p class="empty">Belum ada proyek yang dapat ditampilkan.</p>
         @else
             <ul class="atlas-legend" aria-label="Legenda status">
                 @foreach($statuses as $status => $label)

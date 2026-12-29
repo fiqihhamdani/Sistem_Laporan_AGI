@@ -19,7 +19,7 @@
         <section class="login-cover" aria-label="Identitas Akar Global Inisiatif">
             <x-brand :linked="false" />
             <div class="login-landscape-copy">
-                <p class="login-product"><span>Pelaporan dan</span> <span>Monitoring Program</span></p>
+                <p class="login-product"><span>Pelaporan dan</span> <span>Monitoring Proyek</span></p>
                 <button class="button secondary landscape-control" type="button" data-forest-control hidden>Jeda lanskap</button>
             </div>
         </section>

@@ -1,6 +1,6 @@
 # Sistem Pelaporan dan Monitoring Akar Global Inisiatif
 
-Aplikasi internal berbasis Laravel 12, Blade, Vite, dan MySQL 8.4. Antarmuka memakai Tailwind CSS, Vue 3 dengan TypeScript untuk kalender, dan Apache ECharts untuk diagram interaktif. Satu program dapat memuat beberapa kegiatan. Setiap kegiatan memiliki daftar dokumen dan alur persetujuan tersendiri untuk tahap Sebelum Kegiatan dan Sesudah Kegiatan.
+Aplikasi internal berbasis Laravel 12, Blade, Vite, dan MySQL 8.4. Antarmuka memakai Tailwind CSS, Vue 3 dengan TypeScript untuk kalender, dan Apache ECharts untuk diagram interaktif. Satu donor dapat mendanai beberapa proyek dan tiap proyek dapat memuat beberapa kegiatan. Setiap kegiatan memiliki daftar dokumen dan alur persetujuan tersendiri untuk tahap Sebelum Kegiatan dan Sesudah Kegiatan.
 
 ## Menjalankan dengan Docker Compose
 
@@ -25,7 +25,7 @@ Untuk instalasi lokal yang baru, isi `AGI_DEMO_PASSWORD` di `.env` dengan kata s
 docker compose run --rm app php artisan migrate --seed
 ```
 
-Seeder membuat program Penguatan Organisasi Masyarakat Sipil dan Pengelolaan Sumber Daya Alam dengan total lima kegiatan, enam akun, serta contoh dokumen dan riwayat. Menjalankan seeder kembali menjaga akun, data, dan kata sandi yang sudah ada. Semua akun contoh menggunakan kata sandi yang diisi saat seeding pertama.
+Seeder membuat Donor Contoh AGI dan proyek Penguatan Organisasi Masyarakat Sipil dan Pengelolaan Sumber Daya Alam dengan total lima kegiatan, enam akun, serta contoh dokumen dan riwayat. Menjalankan seeder kembali menjaga akun, data, dan kata sandi yang sudah ada. Semua akun contoh menggunakan kata sandi yang diisi saat seeding pertama.
 
 | Email | Peran |
 | --- | --- |
@@ -36,7 +36,7 @@ Seeder membuat program Penguatan Organisasi Masyarakat Sipil dan Pengelolaan Sum
 | `lead@akar.test` | Kepala Program Kerja |
 | `field@akar.test` | Staf Lapangan |
 
-Kepala Program Kerja contoh ditunjuk untuk program Penguatan Organisasi Masyarakat Sipil. Staf Lapangan contoh ditugaskan pada tiga kegiatan dalam program tersebut. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program atau Manager MEL.
+Kepala Program Kerja contoh ditunjuk untuk proyek Penguatan Organisasi Masyarakat Sipil. Staf Lapangan contoh ditugaskan pada tiga kegiatan dalam proyek tersebut. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program atau Manager MEL.
 
 Untuk instalasi tanpa data contoh, buat akun Manager MEL pertama melalui perintah interaktif ini. Manager MEL dapat membuat akun lain dari menu **Pengguna**.
 
@@ -63,23 +63,25 @@ Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan
 
 ## Alur kerja
 
-- Manager Program dan Manager MEL membuat program dengan nama dan deskripsi opsional. Kegiatan wajib memiliki kode unik dalam programnya dan dapat dicari lewat nama atau kode. Migrasi kode memberi kegiatan lama kode awal berbentuk `KEG-{id}` yang dapat diubah.
-- Kegiatan baru dibuat tanpa tanggal pelaksanaan. Kepala Program Kerja yang ditugaskan pada program memilih Staf Lapangan untuk tiap kegiatan dan menetapkan tanggal mulai serta selesai. Staf yang dipilih dapat mengusulkan tanggal. Kalender menampilkan jadwal resmi setelah Kepala Program Kerja menetapkannya.
+- Manager Program dan Manager MEL menambahkan nama donor melalui menu Donor, lalu membuat proyek dengan memilih donor tersebut. Nama proyek wajib diisi dan deskripsi opsional. Dari detail proyek, buat kegiatan dengan kode yang unik dalam proyeknya. Migrasi kode memberi kegiatan lama kode awal berbentuk `KEG-{id}` yang dapat diubah.
+- Proyek baru memiliki tanggal mulai dan selesai. Durasi ditampilkan dalam hari kalender, termasuk kedua tanggal. Periode proyek lama bisa dilengkapi dari **Ubah proyek**.
+- Kegiatan baru dibuat tanpa tanggal pelaksanaan. Kepala Program Kerja yang ditugaskan pada proyek memilih Staf Lapangan untuk tiap kegiatan dan menetapkan tanggal mulai serta selesai. Staf yang dipilih dapat mengusulkan tanggal. Kalender menampilkan jadwal resmi setelah Kepala Program Kerja menetapkannya.
+- Pada instalasi lama, jalankan `php artisan migrate` setelah memperbarui kode. Proyek lama tetap tersedia dengan donor berstatus Belum ditetapkan. Manager Program dapat memilih donor lewat Ubah proyek. Tautan lama dengan awalan `/program` tetap bisa dibuka.
 - Migrasi penjadwalan menyimpan tanggal jadwal lama sebagai tanggal mulai dan membiarkan tanggal selesai kosong jika belum diketahui. Tanggal rencana dicatat terpisah dari waktu mulai dan selesai aktual.
 - Sebelum kegiatan, tim mengisi Itinerary dan mengunggah ToR, Undangan, serta PJUM. Sesudah kegiatan, tim mengisi Laporan Hasil beserta Rencana Tindak Lanjut, mengunggah Absensi dan Dokumentasi, mengisi atau mengunggah Catatan Lapangan/Notulensi, serta mengisi Realisasi Biaya dan melampirkan bukti. Tim Keuangan memeriksa PJUM sebelum kegiatan dan realisasi beserta bukti setelah pelaksanaan.
 - Formulir dapat disimpan sebagai draf per akun. Setelah diajukan, isi formulir dan berkas privatnya masuk ke riwayat versi. Target dan pos anggaran dirujuk dari berkas ToR yang diunggah. Tim memasukkan nilai yang diperlukan saat mengisi laporan hasil dan realisasi.
-- Manager Program dapat menghapus program dan kegiatan dari halaman detail. Setelah konfirmasi, penghapusan mencakup dokumen, lampiran, dan riwayat terkait. Penghapusan program juga menghapus kegiatan dan penugasannya. Akun pengguna tetap tersedia.
+- Manager Program dapat menghapus proyek dan kegiatan dari halaman detail. Setelah konfirmasi, penghapusan mencakup dokumen, lampiran, dan riwayat terkait. Penghapusan proyek juga menghapus kegiatan dan penugasannya. Akun pengguna tetap tersedia.
 - Dokumentasi menerima 1–3 foto JPG per pengajuan. Untuk revisi, unggah kembali seluruh foto untuk versi baru. Setiap tindak lanjut dalam Laporan Hasil berisi tindakan, penanggung jawab, tenggat, dan urgensi. Dasbor memakai urgensi tertinggi dari versi terbaru.
 - Manager MEL dan Manager Program menunjuk Kepala Program Kerja. Kepala Program Kerja memilih akun Staf Lapangan aktif langsung dari detail kegiatan. Akses staf mengikuti penugasan per kegiatan.
 - Migrasi mempertahankan akses staf pada kegiatan yang sudah ada saat pembaruan. Penugasan eksplisit dan usulan sebelumnya tetap tersimpan. Menyimpan tim pada kegiatan lama menerapkan pilihan Kepala Program Kerja pada akses kegiatan itu.
 - Formulir kegiatan menyimpan Desa/Kelurahan, Kabupaten/Kota, dan detail lokasi secara terpisah. Kegiatan lama tetap menampilkan teks lokasi yang sudah tersimpan.
-- Itinerary menyediakan pilihan anggota dari tim kegiatan dan Kepala Program yang ditunjuk, kolom kendaraan dan penginapan terpisah, serta pemilih waktu WIB. Isian lama tetap dapat dibaca.
-- Tim mengajukan dokumen langsung. Pemeriksa ditentukan dari jenis dokumen. Manager Program dan Manager MEL dapat menyetujui atau meminta revisi dokumen Program pada kedua tahap. Dokumen Keuangan, termasuk PJUM, tetap diperiksa Tim Keuangan. Revisi menyimpan catatan dan pengajuan ulang membuat versi baru.
+- Itinerary memakai donor dari proyek jika sudah ditetapkan dan menyediakan pilihan anggota dari tim kegiatan dan Kepala Program yang ditunjuk, kolom kendaraan dan penginapan terpisah, serta pemilih waktu WIB. Isian lama tetap dapat dibaca.
+- Tim mengajukan dokumen langsung. Pemeriksa ditentukan dari jenis dokumen. Manager Program dan Manager MEL dapat menyetujui atau meminta revisi dokumen proyek pada kedua tahap. Dokumen Keuangan, termasuk PJUM, tetap diperiksa Tim Keuangan. Revisi menyimpan catatan dan pengajuan ulang membuat versi baru.
 - Setiap tahap memerlukan satu persetujuan dari Manager Program atau Manager MEL. Pengesahan Direktur Eksekutif tetap berlaku untuk tahap yang mewajibkannya. Migrasi mempertahankan riwayat dan melanjutkan tahap lama yang dokumennya lengkap serta sudah disetujui Manager Program.
 - Pratinjau formulir, PDF, foto, dan dokumen Office dibuka dari versi yang diperiksa. DOCX dan XLSX tampil sebagai PDF jika konversi LibreOffice berhasil. Jika konverter tidak tersedia, aplikasi menampilkan teks dan tabel Word atau sel Excel langsung di laman. Pratinjau Excel ini memuat hingga 8 lembar, 150 baris, dan 40 kolom pertama per lembar. Untuk pratinjau PDF Office di Laragon, isi `OFFICE_PREVIEW_BINARY` dengan jalur LibreOffice, misalnya `OFFICE_PREVIEW_BINARY="C:/Program Files/LibreOffice/program/soffice.com"`. Docker sudah menyediakan LibreOffice.
 - Setelah tahap Sebelum Kegiatan disetujui, tim atau Manager Program dapat memulai kegiatan, lalu menandai akhir pelaksanaan untuk membuka tahap Sesudah Kegiatan. Kegiatan berstatus **Selesai** setelah persetujuan tahap Sesudah Kegiatan.
 - Dasbor menampilkan pekerjaan yang perlu ditangani, status kegiatan, kelengkapan tiap tahap, penanggung jawab, dan tenggat. Catatan keputusan dokumen dan keputusan tahap tersimpan terpisah.
-- Direktur Utama, Manager Program, Manager MEL, dan Kepala Program Kerja memiliki visualisasi monitoring. Filter program berlaku untuk ketiga diagram dan mengikuti akses masing-masing akun. Diagram status menghitung kegiatan. Diagram persetujuan menghitung tahap yang sudah dibuka. Diagram dokumen membandingkan jumlah yang disetujui dengan seluruh dokumen wajib sebelum dan sesudah kegiatan, termasuk dokumen pada tahap yang belum dibuka.
+- Direktur Utama, Manager Program, Manager MEL, dan Kepala Program Kerja memiliki visualisasi monitoring. Filter proyek berlaku untuk ketiga diagram dan mengikuti akses masing-masing akun. Diagram status menghitung kegiatan. Diagram persetujuan menghitung tahap yang sudah dibuka. Diagram dokumen membandingkan jumlah yang disetujui dengan seluruh dokumen wajib sebelum dan sesudah kegiatan, termasuk dokumen pada tahap yang belum dibuka.
 
 ## Pengujian
 
@@ -98,13 +100,13 @@ Untuk memperbarui instalasi yang sudah berjalan, terapkan migrasi dengan `php ar
 
 Jika menjalankan pengujian tanpa Docker, arahkan `.env.testing` ke MySQL pengujian dan buat database khusus bernama `agi_test` dengan pengguna terpisah. Test suite memeriksa nama database dan driver sebelum migrasi.
 
-Pengujian mencakup login, akses tiap peran, unggah dan pemeriksaan, persetujuan bertahap, riwayat revisi, kegiatan yang tetap independen, serta penolakan akses lintas program termasuk tautan unduhan. Alur masuk, pengajuan ulang, pemeriksaan, dan persetujuan juga dijalankan di Chromium pada 1440 × 1000 dan 390 × 844.
+Pengujian mencakup login, akses tiap peran, unggah dan pemeriksaan, persetujuan bertahap, riwayat revisi, kegiatan yang tetap independen, serta penolakan akses lintas proyek termasuk tautan unduhan. Alur masuk, pengajuan ulang, pemeriksaan, dan persetujuan juga dijalankan di Chromium pada 1440 × 1000 dan 390 × 844.
 
 ## AGI Living Workspace
 
-- Dasbor menyesuaikan isi dengan enam peran yang ada. Filter program membatasi ringkasan, antrean, dan diagram pada program yang boleh dilihat.
+- Dasbor menyesuaikan isi dengan enam peran yang ada. Filter proyek membatasi ringkasan, antrean, dan diagram pada proyek yang boleh dilihat.
 - Diagram status menghitung kegiatan. Posisi persetujuan menghitung tahap yang sudah dibuka. Kelengkapan membandingkan dokumen disetujui dengan semua dokumen wajib pada tahap terkait, termasuk tahap yang belum dibuka. Diagram RTL memakai urgensi pada versi terakhir setiap dokumen.
-- Pohon program menyediakan tautan dari cabang kegiatan ke tahap dan dokumen. Daftar bertingkat tetap tersedia ketika diagram tidak bisa dimuat. Alur sungai di detail kegiatan menandai tahap terbuka, terkunci, dan sudah selesai menggunakan status Laravel.
+- Pohon proyek menyediakan tautan dari cabang kegiatan ke tahap dan dokumen. Daftar bertingkat tetap tersedia ketika diagram tidak bisa dimuat. Alur sungai di detail kegiatan menandai tahap terbuka, terkunci, dan sudah selesai menggunakan status Laravel.
 - Lanskap masuk memakai Three.js dan GSAP secara opsional. Pengguna bisa menjeda lanskap. Gambar WebP tetap tersedia di perangkat kecil, saat pengurangan gerakan aktif, dan jika WebGL tidak dapat dijalankan.
 
 ## Aset identitas

@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Enums\Urgency;
 use App\Models\Activity;
 use App\Models\Document;
+use App\Models\Donor;
 use App\Models\Program;
 use App\Models\Stage;
 use App\Models\User;
@@ -32,6 +33,8 @@ class WorkflowTest extends TestCase
 
     private Program $program;
 
+    private Donor $donor;
+
     private Activity $activity;
 
     protected function setUp(): void
@@ -46,6 +49,7 @@ class WorkflowTest extends TestCase
             ]);
         }
         $this->program = Program::create(['code' => '30.30', 'name' => 'Program Organisasi']);
+        $this->donor = Donor::create(['name' => 'Donor contoh pengujian']);
         $this->program->users()->attach($this->lead->id);
         $this->activity = $this->activity($this->program, 'Pelatihan Manajemen Organisasi');
         $this->activity->fieldTeam()->attach($this->field->id);
@@ -344,7 +348,7 @@ class WorkflowTest extends TestCase
         $otherActivity->fieldTeam()->detach($this->field);
         foreach ([$this->field, $this->lead] as $user) {
             $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertDontSee('Sumber Daya Alam');
-            $this->get(route('programs', ['q' => 'Sumber Daya Alam']))->assertOk()->assertSee('Tidak ada program yang ditemukan.');
+            $this->get(route('programs', ['q' => 'Sumber Daya Alam']))->assertOk()->assertSee('Tidak ada proyek yang ditemukan.');
             $this->get(route('activities', ['q' => 'Hutan']))->assertOk()->assertDontSee('Kunjungan Hutan Desa');
             $this->get(route('program', $otherProgram))->assertNotFound();
             $this->get(route('activity', $otherActivity))->assertNotFound();
@@ -358,7 +362,9 @@ class WorkflowTest extends TestCase
     public function test_management_account_settings_and_team_permissions(): void
     {
         $this->actingAs($this->field)->post(route('program.create'), ['name' => 'X'])->assertForbidden();
-        $this->actingAs($this->manager)->post(route('program.create'), ['name' => 'Program Baru'])->assertSessionHasNoErrors();
+        $this->actingAs($this->manager)->post(route('program.create'), [
+            'name' => 'Program Baru', 'donor_id' => $this->donor->id, 'starts_on' => '2027-01-01', 'ends_on' => '2027-01-31',
+        ])->assertSessionHasNoErrors();
         $program = Program::where('name', 'Program Baru')->firstOrFail();
         $this->assertNull($program->code);
         $this->post(route('activity.create', $program), ['code' => 'LAT-01', 'name' => 'Pelatihan Baru'])->assertSessionHasNoErrors();
@@ -406,8 +412,93 @@ class WorkflowTest extends TestCase
         $this->assertSame(0, $this->activity->stage('before')->documents()->count());
     }
 
+    public function test_projects_require_an_existing_donor_and_donor_creation_opens_the_project_form(): void
+    {
+        $this->donor->delete();
+        $this->actingAs($this->manager)->get(route('program.new'))->assertRedirect(route('donor.new'));
+        $this->post(route('program.create'), ['name' => 'Proyek tanpa donor'])->assertSessionHasErrors('donor_id');
+        $this->post(route('program.create'), ['name' => 'Proyek donor salah', 'donor_id' => 10000])
+            ->assertSessionHasErrors('donor_id');
+
+        $this->actingAs($this->field)->get(route('donor.new'))->assertForbidden();
+        $this->post(route('donor.create'), ['name' => 'Donor tanpa izin'])->assertForbidden();
+
+        $this->actingAs($this->mel)->get(route('donor.new'))->assertOk()->assertSee('Nama donor');
+        $response = $this->post(route('donor.create'), ['name' => 'Yayasan Pengujian']);
+        $donor = Donor::where('name', 'Yayasan Pengujian')->firstOrFail();
+        $response->assertRedirect(route('program.new', ['donor' => $donor->id]));
+        $this->get(route('program.new', ['donor' => $donor->id]))->assertOk()
+            ->assertSee('Proyek baru')->assertSee('Yayasan Pengujian');
+        $this->post(route('program.create'), [
+            'name' => 'Proyek Hutan Desa', 'donor_id' => $donor->id, 'starts_on' => '2027-01-01', 'ends_on' => '2027-01-31',
+        ])->assertSessionHasNoErrors();
+        $program = $donor->programs()->where('name', 'Proyek Hutan Desa')->firstOrFail();
+        $this->get(route('program', $program))->assertOk()->assertSee('Yayasan Pengujian');
+        $this->post(route('activity.create', $program), ['name' => 'Kunjungan Hutan', 'code' => 'HU-01'])->assertSessionHasNoErrors();
+        $this->get(route('activity', $program->activities()->firstOrFail()))->assertOk()->assertSee('Yayasan Pengujian');
+    }
+
+    public function test_donor_catalog_follows_project_access_and_existing_projects_can_be_linked(): void
+    {
+        $otherDonor = Donor::create(['name' => 'Donor proyek lain']);
+        Program::create(['name' => 'Proyek di luar akses staf', 'donor_id' => $otherDonor->id]);
+
+        $this->actingAs($this->manager)->get(route('program', $this->program))->assertOk()->assertSee('Belum ditetapkan');
+        $this->post(route('program.save', $this->program), ['name' => $this->program->name, 'donor_id' => $this->donor->id])
+            ->assertSessionHasNoErrors();
+        $this->assertSame($this->donor->id, $this->program->refresh()->donor_id);
+        $this->post(route('program.save', $this->program), ['name' => $this->program->name, 'donor_id' => ''])
+            ->assertSessionHasErrors('donor_id');
+
+        $this->actingAs($this->field)->get(route('donors'))->assertOk()
+            ->assertSee($this->donor->name)->assertDontSee($otherDonor->name);
+        $this->get(route('programs', ['donor' => $otherDonor->id]))->assertNotFound();
+        $this->get(route('programs', ['donor' => $this->donor->id]))->assertOk()->assertSee($this->program->name);
+        $this->get('/program/'.$this->program->id)->assertOk()->assertSee($this->donor->name);
+        $this->assertStringContainsString('/proyek/', route('program', $this->program));
+    }
+
+    public function test_new_projects_require_ordered_dates_and_display_inclusive_duration(): void
+    {
+        $data = ['donor_id' => $this->donor->id, 'name' => 'Restorasi Sungai'];
+        $this->actingAs($this->mel)->get(route('program.new'))->assertOk()
+            ->assertSee('Tanggal mulai proyek')->assertSee('Tanggal selesai proyek');
+        $this->post(route('program.create'), $data)->assertSessionHasErrors(['starts_on', 'ends_on']);
+        $this->post(route('program.create'), $data + ['starts_on' => '2028-03-01', 'ends_on' => '2028-02-28'])
+            ->assertSessionHasErrors('ends_on');
+        $this->post(route('program.create'), $data + ['starts_on' => '2028-02-28', 'ends_on' => '2028-03-01'])
+            ->assertSessionHasNoErrors();
+
+        $project = $this->donor->programs()->where('name', 'Restorasi Sungai')->firstOrFail();
+        $this->assertSame('2028-02-28', $project->starts_on->toDateString());
+        $this->assertSame('2028-03-01', $project->ends_on->toDateString());
+        $this->get(route('program', $project))->assertOk()->assertSee('3 hari kalender');
+
+        $this->actingAs($this->manager)->post(route('program.save', $project), $data + ['starts_on' => '2028-03-01'])
+            ->assertSessionHasErrors('ends_on');
+        $this->post(route('program.save', $project), $data + ['starts_on' => '2028-03-01', 'ends_on' => '2028-03-01'])
+            ->assertSessionHasNoErrors();
+        $this->get(route('program', $project))->assertOk()->assertSee('1 hari kalender');
+    }
+
+    public function test_legacy_projects_can_be_edited_without_inventing_dates(): void
+    {
+        $url = route('program.save', $this->program);
+        $this->actingAs($this->manager)->get(route('program', $this->program))
+            ->assertOk()->assertSee('Tanggal proyek belum ditetapkan.');
+        $this->post($url, ['name' => 'Proyek lama', 'ends_on' => '2027-02-28'])->assertSessionHasErrors('starts_on');
+        $this->post($url, ['name' => 'Proyek lama'])->assertSessionHasNoErrors();
+        $this->program->refresh();
+        $this->assertNull($this->program->starts_on);
+        $this->assertNull($this->program->ends_on);
+        $this->post($url, ['name' => 'Proyek lama', 'starts_on' => '2027-02-01', 'ends_on' => '2027-02-28'])
+            ->assertSessionHasNoErrors();
+        $this->get(route('program', $this->program))->assertOk()->assertSee('28 hari kalender');
+    }
+
     public function test_new_reporting_workflow_requires_director_and_reviewed_financial_evidence(): void
     {
+        $this->program->update(['donor_id' => $this->donor->id]);
         $activity = $this->createActivityWithDefaults();
         $before = $activity->stage('before');
         $after = $activity->stage('after');
@@ -422,7 +513,7 @@ class WorkflowTest extends TestCase
         $this->actingAs($this->field)->get($beforeUrl)->assertOk()->assertSee('Kendaraan draf milik staf.');
 
         $plan = [
-            'kind' => 'Kunjungan lapangan', 'departure' => '2027-02-10', 'return' => '2027-02-11',
+            'kind' => 'Kunjungan lapangan', 'departure' => '2027-02-10', 'return' => '2027-02-11', 'donor' => 'Nama donor berbeda',
             'members' => [$this->field->id, $this->lead->id], 'vehicle' => 'Mobil dinas', 'accommodation' => 'Wisma warga',
             'agenda' => [['date' => '2027-02-10', 'start_time' => '09:00', 'end_time' => '10:00', 'place' => 'Balai Desa', 'action' => 'Diskusi warga']],
         ];
@@ -436,6 +527,7 @@ class WorkflowTest extends TestCase
         $this->post($itineraryRoute, ['form_data' => $plan])->assertSessionHasNoErrors();
         $this->assertSame(0, $itinerary->drafts()->count());
         $itineraryVersion = $itinerary->versions()->firstOrFail();
+        $this->assertSame($this->donor->name, $itineraryVersion->form_data['donor']);
         $this->assertSame('Diskusi warga', $itineraryVersion->form_data['agenda'][0]['action']);
         $this->assertSame([$this->field->id, $this->lead->id], array_column($itineraryVersion->form_data['members'], 'id'));
         $this->get(route('document.preview', $itineraryVersion))->assertOk()
@@ -625,7 +717,7 @@ class WorkflowTest extends TestCase
         $this->get(route('dashboard', ['program' => [$this->program->id]]))->assertNotFound();
 
         $this->lead->programs()->detach();
-        $this->get(route('dashboard'))->assertOk()->assertSee('Belum ada program yang dapat ditampilkan.');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Belum ada proyek yang dapat ditampilkan.');
 
         foreach ([$this->field, $this->finance] as $operator) {
             $this->actingAs($operator)->get(route('dashboard'))->assertOk()->assertDontSee('Visualisasi progres');
@@ -699,7 +791,7 @@ class WorkflowTest extends TestCase
             $this->assertSame([$activity->id], $result->pluck('id')->all());
         }
 
-        $this->get(route('dashboard'))->assertOk()->assertSee('Pohon program')->assertSee('Kegiatan selesai')
+        $this->get(route('dashboard'))->assertOk()->assertSee('Pohon proyek')->assertSee('Kegiatan selesai')
             ->assertDontSee('Kegiatan privat');
         $this->get(route('activities', ['program' => $other->id, 'status' => 'held']))->assertNotFound();
         $pending = $this->get(route('activities', ['program' => $programId, 'dokumen' => 'before']))
@@ -712,7 +804,7 @@ class WorkflowTest extends TestCase
     public function test_deletion_requires_a_program_manager_and_explicit_confirmation(): void
     {
         foreach ([$this->director, $this->mel, $this->finance, $this->lead, $this->field] as $user) {
-            $this->actingAs($user)->get(route('program', $this->program))->assertOk()->assertDontSee('Hapus program');
+            $this->actingAs($user)->get(route('program', $this->program))->assertOk()->assertDontSee('Hapus proyek');
             $this->get(route('activity', $this->activity))->assertOk()->assertDontSee('Hapus kegiatan');
             $this->get(route('program.delete', $this->program))->assertForbidden();
             $this->get(route('activity.delete', $this->activity))->assertForbidden();
@@ -721,7 +813,7 @@ class WorkflowTest extends TestCase
         }
 
         $this->actingAs($this->manager)->get(route('program.delete', $this->program))->assertOk()
-            ->assertSee('1 kegiatan')->assertSee('Hapus program');
+            ->assertSee('1 kegiatan')->assertSee('Hapus proyek');
         $this->get(route('activity.delete', $this->activity))->assertOk()
             ->assertSee($this->activity->name)->assertSee('Hapus kegiatan');
         $this->delete(route('program.destroy', $this->program))->assertSessionHasErrors('confirm_deletion');
@@ -784,7 +876,7 @@ class WorkflowTest extends TestCase
         $keptVersion = $kept->versions()->create($shared);
 
         $this->actingAs($this->manager)->delete(route('program.destroy', $this->program), ['confirm_deletion' => 1])
-            ->assertRedirect(route('programs'))->assertSessionHas('notice', 'Program dihapus.');
+            ->assertRedirect(route('programs'))->assertSessionHas('notice', 'Proyek dihapus.');
         $this->assertModelMissing($this->program);
         $this->assertModelMissing($this->activity);
         $this->assertModelMissing($another);
@@ -803,7 +895,7 @@ class WorkflowTest extends TestCase
 
     public function test_activity_codes_are_required_editable_and_scoped_to_the_program(): void
     {
-        $this->actingAs($this->manager)->get(route('program.new'))->assertOk()->assertDontSee('Kode program');
+        $this->actingAs($this->manager)->get(route('program.new'))->assertOk()->assertDontSee('Kode proyek');
         $this->post(route('program.save', $this->program), ['name' => 'Program Organisasi Baru'])->assertSessionHasNoErrors();
         $this->assertSame('30.30', $this->program->refresh()->code);
 
@@ -827,10 +919,12 @@ class WorkflowTest extends TestCase
     public function test_both_managers_can_create_unscheduled_activities_without_expanding_mel_management(): void
     {
         foreach ([$this->manager, $this->mel] as $manager) {
-            $this->actingAs($manager)->get(route('programs'))->assertOk()->assertSee('Program baru');
+            $this->actingAs($manager)->get(route('programs'))->assertOk()->assertSee('Proyek baru');
             $this->get(route('program.new'))->assertOk();
             $name = 'Program '.$manager->role->value;
-            $this->post(route('program.create'), ['name' => $name])->assertSessionHasNoErrors();
+            $this->post(route('program.create'), [
+                'name' => $name, 'donor_id' => $this->donor->id, 'starts_on' => '2027-01-01', 'ends_on' => '2027-01-31',
+            ])->assertSessionHasNoErrors();
             $program = Program::where('name', $name)->firstOrFail();
             $this->get(route('program', $program))->assertOk()->assertSee('Kegiatan baru');
             $this->get(route('activity.new', $program))->assertOk()->assertSee('Undangan')

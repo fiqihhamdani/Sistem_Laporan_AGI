@@ -239,11 +239,29 @@ if (programDraft && programPreview) {
         count.hidden = false;
         count.textContent = description.length + ' / 5000';
         programPreview.hidden = !name && !description.trim();
-        namePreview.textContent = name || 'Nama program';
+        namePreview.textContent = name || 'Nama proyek';
         descriptionPreview.hidden = !description.trim();
         descriptionPreview.textContent = description.trim();
     }
 
     programDraft.addEventListener('input', updatePreview);
     updatePreview();
+}
+
+const projectPeriod = document.querySelector('[data-project-period]');
+if (projectPeriod) {
+    const start = projectPeriod.querySelector('[name="starts_on"]');
+    const end = projectPeriod.querySelector('[name="ends_on"]');
+    const output = projectPeriod.querySelector('[data-project-duration]');
+    const millisecondsPerDay = 86_400_000;
+
+    function updateDuration() {
+        end.min = start.value;
+        const days = (end.valueAsNumber - start.valueAsNumber) / millisecondsPerDay + 1;
+        output.hidden = !Number.isFinite(days) || days < 1;
+        output.textContent = output.hidden ? '' : 'Durasi proyek · ' + days + ' hari kalender';
+    }
+
+    projectPeriod.addEventListener('input', updateDuration);
+    updateDuration();
 }

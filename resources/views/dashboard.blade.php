@@ -1,11 +1,11 @@
 <x-layout title="Dasbor">
     @php
         $heading = match ($role) {
-            \App\Enums\Role::Director => 'Gambaran program',
-            \App\Enums\Role::Program => 'Pengelolaan program',
+            \App\Enums\Role::Director => 'Gambaran proyek',
+            \App\Enums\Role::Program => 'Pengelolaan proyek',
             \App\Enums\Role::Mel => 'Pemeriksaan dan persetujuan',
             \App\Enums\Role::Finance => 'Verifikasi keuangan',
-            \App\Enums\Role::Lead => 'Program kerja saya',
+            \App\Enums\Role::Lead => 'Proyek saya',
             \App\Enums\Role::Field => 'Agenda lapangan',
         };
         $chartFirst = in_array($role, [\App\Enums\Role::Program, \App\Enums\Role::Lead], true);
@@ -30,8 +30,8 @@
             \App\Enums\Role::Finance => [$financeCounts['pending'], 'dokumen menunggu pemeriksaan', 'Status keuangan', [
                 ['Disetujui', $financeCounts['approved']], ['Perlu revisi', $financeCounts['revision']], ['Belum diajukan', $financeCounts['missing']],
             ]],
-            \App\Enums\Role::Lead => [$active, 'kegiatan siap atau sedang berjalan', 'Pelaksanaan program', [
-                ['Program yang ditugaskan', $programs->count()], ['Pekerjaan tim', $workCount], ['Kegiatan selesai', $counts['done']],
+            \App\Enums\Role::Lead => [$active, 'kegiatan siap atau sedang berjalan', 'Pelaksanaan proyek', [
+                ['Proyek yang ditugaskan', $programs->count()], ['Pekerjaan tim', $workCount], ['Kegiatan selesai', $counts['done']],
             ]],
             \App\Enums\Role::Field => [$workCount, 'dokumen dan tugas tahap yang perlu ditangani', 'Kegiatan lapangan', [
                 ['Penugasan kegiatan', $activityTotal], ['Siap dilaksanakan', $counts['ready']], ['Sedang berjalan', $counts['running']],
@@ -47,12 +47,12 @@
     @else
     <div class="living-dashboard" data-role="{{ $role->value }}">
         <x-cinematic.overview :role="$role->label()" :$heading
-            :scope-label="$selectedProgram?->name ?? ($programs->count().' program · '.$activityTotal.' kegiatan')"
+            :scope-label="$selectedProgram?->name ?? ($programs->count().' proyek · '.$activityTotal.' kegiatan')"
             :$value :$metric :$rows :$summaryTitle :$ratio>
             @can('create', \App\Models\Program::class)
                 @if($isMel)<a class="button primary" href="#tindak-lanjut">Periksa laporan <x-icon name="arrow" :size="16" /></a>@endif
                 <a @class(['button', 'secondary' => $isMel, 'primary' => !$isMel]) href="{{ $activityProgram ? route('activity.new', $activityProgram) : route('program.new') }}">
-                    <x-icon name="plus" :size="16" />{{ $activityProgram ? 'Tambah kegiatan' : 'Tambah program' }}
+                    <x-icon name="plus" :size="16" />{{ $activityProgram ? 'Tambah kegiatan' : 'Tambah proyek' }}
                 </a>
                 @unless($isMel)<a class="button secondary" href="#tindak-lanjut">Lihat antrean <x-icon name="arrow" :size="16" /></a>@endunless
             @else

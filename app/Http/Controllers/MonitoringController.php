@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Enums\Urgency;
 use App\Models\Activity;
 use App\Models\Document;
+use App\Models\Donor;
 use App\Models\Program;
 use App\Models\Stage;
 use App\Models\SystemSetting;
@@ -86,13 +87,13 @@ class MonitoringController extends Controller
                         $tasks[] = [$program, $activity, $stage, 'Tetapkan dokumen wajib', 'Manager Program', $activity->deadline, null];
                     }
                     if ($stage->documents->isEmpty() && $stage->state === 'returned' && ($monitorAll || $user->role->isAssignedTeam())) {
-                        $tasks[] = [$program, $activity, $stage, 'Tahap perlu perbaikan', 'Tim program', $activity->deadline, null];
+                        $tasks[] = [$program, $activity, $stage, 'Tahap perlu perbaikan', 'Tim proyek', $activity->deadline, null];
                     }
                     foreach ($stage->documents as $doc) {
                         $assignedWork = $user->role->isAssignedTeam() && in_array($doc->state, ['missing', 'revision'], true);
                         $reviewWork = $doc->state === 'pending' && $user->can('review', $doc);
                         if ($assignedWork || $reviewWork || ($monitorAll && $doc->state !== 'approved')) {
-                            $owner = $doc->state === 'pending' ? $doc->reviewerLabel() : 'Tim program';
+                            $owner = $doc->state === 'pending' ? $doc->reviewerLabel() : 'Tim proyek';
                             $tasks[] = [$program, $activity, $stage, $doc->name, $owner, $doc->deadline ?? $activity->deadline, $doc];
                         }
                     }
@@ -232,12 +233,18 @@ class MonitoringController extends Controller
     {
         $search = trim($request->string('q')->limit(100)->toString());
         $user = $request->user();
+        $donors = Donor::visibleTo($user)->orderBy('name')->orderBy('id')->get();
+        $donorId = filter_var($request->query('donor'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $selectedDonor = $donorId ? $donors->find($donorId) : null;
+        abort_if($request->filled('donor') && $selectedDonor === null, 404);
         $programs = Program::visibleTo($user)
             ->when($search !== '', fn ($q) => $q->where('name', 'like', "%$search%"))
+            ->when($selectedDonor, fn ($programs) => $programs->whereBelongsTo($selectedDonor))
+            ->with('donor')
             ->withCount(['activities' => fn ($activities) => $activities->visibleTo($user)])
             ->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
 
-        return view('programs', compact('programs', 'search'));
+        return view('programs', compact('programs', 'search', 'donors', 'selectedDonor'));
     }
 
     public function activities(Request $request)
@@ -273,6 +280,7 @@ class MonitoringController extends Controller
         $program->load([
             'activities' => fn ($activities) => $activities->visibleTo($request->user())->with('stages.documents'),
             'heads',
+            'donor',
         ]);
         $activities = $program->activities;
 
@@ -282,7 +290,7 @@ class MonitoringController extends Controller
     public function activity(Request $request, Activity $activity)
     {
         Gate::authorize('view', $activity);
-        $activity->load('stages.decisions', 'stages.documents.versions.review', 'stages.documents.versions.attachments');
+        $activity->load('program.donor', 'stages.decisions', 'stages.documents.versions.review', 'stages.documents.versions.attachments');
         $fieldTeam = $activity->activeFieldTeam()->orderBy('users.name')->orderBy('users.id')->get();
         $status = $activity->status();
         $phase = $request->query('tahap', $activity->ended_at ? 'after' : 'before') === 'after' ? 'after' : 'before';

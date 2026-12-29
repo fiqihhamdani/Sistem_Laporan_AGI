@@ -24,21 +24,21 @@
     <header class="section-heading monitoring-heading">
         <div>
             <h2 id="monitoring-title">Visualisasi progres</h2>
-            <p>{{ $visualization['selected'] ? $visualization['selected']->name : 'Semua program yang dapat Anda akses' }}</p>
+            <p>{{ $visualization['selected'] ? $visualization['selected']->name : 'Semua proyek yang dapat Anda akses' }}</p>
         </div>
         @if($showProgramFilter && $programs->count() > 1)
             <x-living.program-filter :$programs :selected-program="$visualization['selected']" fragment="visualisasi"
-                input-id="monitoring-program" label="Program untuk visualisasi progres" />
+                input-id="monitoring-program" label="Proyek untuk visualisasi progres" />
         @endif
     </header>
 
     @if($displayPrograms->isEmpty())
-        <p class="empty">Belum ada program yang dapat ditampilkan.</p>
+        <p class="empty">Belum ada proyek yang dapat ditampilkan.</p>
     @else
         <div class="monitoring-comparison">
             <figure class="monitoring-status" aria-labelledby="monitoring-status-title">
                 <figcaption>
-                    <h3 id="monitoring-status-title">Status kegiatan per program</h3>
+                    <h3 id="monitoring-status-title">Status kegiatan per proyek</h3>
                     <p>Pilih status untuk melihat daftar kegiatan terkait.</p>
                 </figcaption>
                 @if($displayPrograms->sum(fn ($program) => $program->activities->count()))
@@ -56,7 +56,7 @@
                     @endforeach
                 </ul>
                 <details class="monitoring-disclosure">
-                    <summary>Lihat jumlah dan rincian program <x-icon name="down" :size="15" /></summary>
+                    <summary>Lihat jumlah dan rincian proyek <x-icon name="down" :size="15" /></summary>
                     <ul class="monitoring-programs" role="list">
                         @foreach($displayPrograms as $program)
                             <li class="monitoring-program">

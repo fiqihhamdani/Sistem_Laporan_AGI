@@ -1,11 +1,11 @@
-<x-layout title="Tentukan Kepala Program" section="Program">
+<x-layout title="Tentukan Kepala Program" section="Proyek">
     <a class="back-link" href="{{ route('program', $program) }}">← {{ $program->name }}</a>
     <x-cinematic.page-heading title="Tentukan Kepala Program" :description="$program->name" />
     <form class="panel form-panel form-stack" method="post" action="{{ route('program.assign', $program) }}">
         @csrf
         <fieldset>
             <legend>Kepala Program Kerja aktif</legend>
-            <p class="muted entry-schedule-note">Kepala Program Kerja yang dipilih dapat mengatur jadwal dan staf pada setiap kegiatan program ini.</p>
+            <p class="muted entry-schedule-note">Kepala Program Kerja yang dipilih dapat mengatur jadwal dan staf pada setiap kegiatan proyek ini.</p>
             @forelse($heads as $person)
                 <label class="checkbox activity-staff-option"><input type="checkbox" name="users[]" value="{{ $person->id }}" @checked(in_array($person->id, (array) old('users', $assigned)))> {{ $person->name }}</label>
             @empty

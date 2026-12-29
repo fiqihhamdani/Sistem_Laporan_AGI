@@ -5,10 +5,25 @@ namespace App\Models;
 use App\Enums\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Program extends Model
 {
-    protected $fillable = ['code', 'name', 'description'];
+    protected $fillable = ['code', 'name', 'description', 'donor_id', 'starts_on', 'ends_on'];
+
+    protected $casts = ['starts_on' => 'date', 'ends_on' => 'date'];
+
+    public function durationDays(): ?int
+    {
+        return $this->starts_on && $this->ends_on
+            ? (int) $this->starts_on->diffInDays($this->ends_on) + 1
+            : null;
+    }
+
+    public function donor(): BelongsTo
+    {
+        return $this->belongsTo(Donor::class);
+    }
 
     public function activities()
     {

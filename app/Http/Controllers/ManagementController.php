@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Models\Activity;
+use App\Models\Donor;
 use App\Models\Program;
 use App\Models\SystemSetting;
 use App\Models\User;
@@ -18,28 +19,44 @@ use Illuminate\Validation\ValidationException;
 
 class ManagementController extends Controller
 {
-    public function programForm(?Program $program = null)
+    public function programForm(Request $request, ?Program $program = null)
     {
         Gate::authorize($program ? 'manage' : 'create', Program::class);
 
-        return view('edit-program', ['program' => $program ?? new Program]);
+        $donors = Donor::orderBy('name')->orderBy('id')->get();
+        if (! $program && $donors->isEmpty()) {
+            return to_route('donor.new');
+        }
+        $selectedDonor = $program?->donor_id ?? $donors->find($request->integer('donor'))?->id;
+
+        return view('edit-program', ['program' => $program ?? new Program, 'donors' => $donors, 'selectedDonor' => $selectedDonor]);
     }
 
     public function saveProgram(Request $request, ?Program $program = null)
     {
         Gate::authorize($program ? 'manage' : 'create', Program::class);
-        $fields = $request->validate([
-            'name' => ['required', 'string', 'max:180'],
-            'description' => ['nullable', 'string', 'max:5000'],
-        ]);
-        $program = DB::transaction(function () use ($program, $fields) {
+        $program = DB::transaction(function () use ($program, $request) {
             $current = $program ? Program::lockForUpdate()->findOrFail($program->id) : new Program;
+            $donorRequired = ! $current->exists || $current->donor_id !== null;
+            $datesRequired = ! $current->exists || ($current->starts_on !== null && $request->hasAny(['starts_on', 'ends_on']));
+            $datePresence = $datesRequired ? 'required' : 'nullable';
+            $fields = $request->validate([
+                'donor_id' => [$donorRequired ? 'required' : 'nullable', 'integer', Rule::exists(Donor::class, 'id')],
+                'name' => ['required', 'string', 'max:180'],
+                'description' => ['nullable', 'string', 'max:5000'],
+                'starts_on' => [$datePresence, 'required_with:ends_on', 'date_format:Y-m-d'],
+                'ends_on' => [$datePresence, 'required_with:starts_on', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
+            ], [
+                'starts_on.required_with' => 'Isi tanggal mulai proyek jika tanggal selesai diisi.',
+                'ends_on.required_with' => 'Isi tanggal selesai proyek jika tanggal mulai diisi.',
+                'ends_on.after_or_equal' => 'Tanggal selesai proyek tidak boleh lebih awal dari tanggal mulai proyek.',
+            ]);
             $current->fill($fields)->save();
 
             return $current;
         });
 
-        return to_route('program', $program)->with('notice', 'Program disimpan.');
+        return to_route('program', $program)->with('notice', 'Proyek disimpan.');
     }
 
     public function confirmProgramDeletion(Program $program)
@@ -48,10 +65,10 @@ class ManagementController extends Controller
         Gate::authorize('view', $program);
 
         return view('confirm-deletion', [
-            'title' => 'Hapus program',
+            'title' => 'Hapus proyek',
             'name' => $program->name,
             'context' => null,
-            'consequence' => 'Program ini beserta '.$program->activities()->count().' kegiatan, dokumen, lampiran, riwayat persetujuan, dan penugasan tim di dalamnya akan dihapus permanen. Akun anggota tim tetap tersedia.',
+            'consequence' => 'Proyek ini beserta '.$program->activities()->count().' kegiatan, dokumen, lampiran, riwayat persetujuan, dan penugasan tim di dalamnya akan dihapus permanen. Akun anggota tim tetap tersedia.',
             'returnUrl' => route('program', $program),
             'action' => route('program.destroy', $program),
         ]);
@@ -65,7 +82,7 @@ class ManagementController extends Controller
 
         $cleaned = $deletion->deleteProgram($program);
 
-        return to_route('programs')->with('notice', 'Program dihapus.')
+        return to_route('programs')->with('notice', 'Proyek dihapus.')
             ->with('warning', $cleaned ? null : 'Pembersihan sebagian berkas privat belum selesai.');
     }
 
@@ -146,7 +163,7 @@ class ManagementController extends Controller
             'title' => 'Hapus kegiatan',
             'name' => $activity->name,
             'context' => $activity->code.' · '.$activity->program->name,
-            'consequence' => 'Kegiatan ini beserta dokumen, lampiran, dan riwayat persetujuannya akan dihapus permanen. Program dan kegiatan lainnya tetap tersedia.',
+            'consequence' => 'Kegiatan ini beserta dokumen, lampiran, dan riwayat persetujuannya akan dihapus permanen. Proyek dan kegiatan lainnya tetap tersedia.',
             'returnUrl' => route('activity', $activity),
             'action' => route('activity.destroy', $activity),
         ]);

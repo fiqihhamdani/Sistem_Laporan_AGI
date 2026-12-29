@@ -45,7 +45,7 @@
                 <p>{{ $definitions[$status] }}</p>
             </div>
             @if($affectedPrograms->isNotEmpty())
-                <ul class="atlas-flow-programs" aria-label="Program pada status ini">
+                <ul class="atlas-flow-programs" aria-label="Proyek pada status ini">
                     @foreach($affectedPrograms->take(2) as $program)
                         <li>
                             <a href="{{ route('activities', ['program' => $program->id, 'status' => $status]) }}">

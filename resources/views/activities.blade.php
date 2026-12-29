@@ -8,8 +8,8 @@
                     <input type="hidden" name="periode" value="{{ $reportPeriod->format('Y-m') }}">
                 @endif
                 <label>Cari kegiatan<input name="q" type="search" value="{{ $search }}" placeholder="Cari nama atau kode kegiatan"></label>
-                <label>Program<select name="program">
-                    <option value="">Semua program</option>
+                <label>Proyek<select name="program">
+                    <option value="">Semua proyek</option>
                     @foreach($programs as $program)
                         <option value="{{ $program->id }}" @selected($selectedProgram?->is($program))>{{ $program->name }}</option>
                     @endforeach

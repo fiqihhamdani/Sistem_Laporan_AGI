@@ -62,6 +62,7 @@
 .catalog-main > header { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; margin-bottom: .58rem; }
 .catalog-main > header h2 { font-size: var(--type-subtitle); }
 .catalog-main .result-count { white-space: normal; text-align: right; }
+.project-directory-name { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
 .report-error { padding: clamp(1.3rem,4vw,3rem); max-width: 44rem; margin-top: clamp(1rem,5vw,5rem); }
 .report-error .button { margin-top: 1rem; }
 
