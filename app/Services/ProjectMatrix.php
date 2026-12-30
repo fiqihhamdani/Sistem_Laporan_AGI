@@ -26,8 +26,6 @@ class ProjectMatrix
         $groupPresence = $required ? 'required' : 'sometimes';
 
         $data = $request->validate([
-            'primary_starts_on' => [$withoutDonor, $presence, 'required_with:primary_ends_on', 'date_format:Y-m-d'],
-            'primary_ends_on' => [$withoutDonor, $presence, 'required_with:primary_starts_on', 'date_format:Y-m-d', 'after_or_equal:primary_starts_on'],
             'fundings' => [$withoutDonor, 'array', 'max:30'],
             'fundings.*' => ['required', 'array:donor_id,starts_on,ends_on'],
             'fundings.*.donor_id' => ['required', 'integer', 'distinct', Rule::exists('donors', 'id'), Rule::notIn([$donorId])],
@@ -49,8 +47,6 @@ class ProjectMatrix
             'locations.required' => 'Isi minimal satu lokasi proyek.',
             'pics.required' => 'Pilih PIC untuk peran PO, FINC, dan MEL.',
         ], [
-            'primary_starts_on' => 'tanggal mulai pendanaan donor utama',
-            'primary_ends_on' => 'tanggal selesai pendanaan donor utama',
             'fundings.*.donor_id' => 'donor',
             'fundings.*.starts_on' => 'tanggal mulai pendanaan',
             'fundings.*.ends_on' => 'tanggal selesai pendanaan',
@@ -75,17 +71,10 @@ class ProjectMatrix
         $pics = $data['pics'] ?? [];
         $this->validatePics($program, $pics);
 
-        $fundings = $data['fundings'] ?? [];
-        if (isset($data['primary_starts_on'], $data['primary_ends_on'])) {
-            $fundings[] = [
-                'donor_id' => $program->donor_id,
-                'starts_on' => $data['primary_starts_on'],
-                'ends_on' => $data['primary_ends_on'],
-            ];
-        }
-
-        $program->fundings()->delete();
-        $program->fundings()->createMany($fundings);
+        $program->fundings()
+            ->when($program->donor_id !== null, fn ($fundings) => $fundings->where('donor_id', '!=', $program->donor_id))
+            ->delete();
+        $program->fundings()->createMany($data['fundings'] ?? []);
         $program->locations()->delete();
         $program->locations()->createMany($data['locations'] ?? []);
         $program->pics()->whereIn('role', array_keys(ProgramPic::ROLES))->delete();

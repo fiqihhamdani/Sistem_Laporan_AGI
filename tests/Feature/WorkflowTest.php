@@ -516,15 +516,14 @@ class WorkflowTest extends TestCase
         $extraDonor = Donor::create(['name' => 'Donor pendamping']);
         $this->actingAs($this->mel)->get(route('program.new', ['donor' => $this->donor->id]))->assertOk()
             ->assertSee('Matriks proyek')->assertSee('Wajib diisi')->assertSee('Donor tambahan')
-            ->assertSee('Koord (Kepala Program)')->assertSee('PIC proyek')->assertDontSee('Dokumen bawaan');
+            ->assertSee('Koord (Kepala Program)')->assertSee('PIC proyek')->assertDontSee('Dokumen bawaan')
+            ->assertDontSee('name="primary_starts_on"', false)->assertDontSee('name="primary_ends_on"', false);
 
         $this->post(route('program.create'), [
             'name' => 'Proyek dengan matriks',
             'donor_id' => $this->donor->id,
             'starts_on' => '2027-01-01',
             'ends_on' => '2027-03-31',
-            'primary_starts_on' => '2027-01-10',
-            'primary_ends_on' => '2027-02-10',
             'fundings' => [3 => ['donor_id' => $extraDonor->id, 'starts_on' => '2027-02-01', 'ends_on' => '2027-03-31']],
             'locations' => [
                 ['regency' => 'Lebong', 'village' => 'Desa Uji'],
@@ -542,12 +541,19 @@ class WorkflowTest extends TestCase
         $project = Program::where('name', 'Proyek dengan matriks')->sole();
         $this->assertSame($this->manager->id, $project->heads()->sole()->id);
         $this->assertSame('Koordinasi lapangan', $project->heads()->sole()->pivot->coordination_note);
-        $this->assertSame('2027-02-10', $project->fundings()->where('donor_id', $this->donor->id)->sole()->ends_on->toDateString());
+        $this->assertSame('2027-03-31', $project->ends_on->toDateString());
+        $this->assertFalse($project->fundings()->where('donor_id', $this->donor->id)->exists());
         $this->assertSame('2027-03-31', $project->fundings()->where('donor_id', $extraDonor->id)->sole()->ends_on->toDateString());
         $this->assertCount(2, $project->locations);
         $this->assertSame('Safeguard', $project->pics()->where('role', 'po')->sole()->note);
         $this->get(route('program', $project))->assertOk()
+            ->assertSee('Mengikuti periode proyek')->assertSee('31 Maret 2027')
             ->assertSee($extraDonor->name)->assertSee('Desa Uji, Lebong')->assertSee('Koordinasi lapangan')->assertSee('Safeguard');
+        $this->actingAs($this->manager)->post(route('program.save', $project), [
+            'donor_id' => $this->donor->id, 'name' => $project->name, 'starts_on' => '2027-01-01', 'ends_on' => '2027-04-30',
+        ])->assertSessionHasNoErrors();
+        $this->get(route('program', $project))->assertOk()->assertSee('30 April 2027');
+        $this->assertSame('2027-03-31', $project->fundings()->sole()->ends_on->toDateString());
     }
 
     public function test_invalid_matrix_or_coordinator_does_not_leave_a_partial_new_project(): void
@@ -560,7 +566,7 @@ class WorkflowTest extends TestCase
             'ends_on' => '2027-03-31',
         ];
         $this->post(route('program.create'), $identity)->assertSessionHasErrors([
-            'primary_starts_on', 'primary_ends_on', 'locations', 'pics',
+            'locations', 'pics',
         ]);
         $this->post(route('program.create'), $identity + ['users' => []] + $this->requiredProjectMatrix())
             ->assertSessionHasErrors('users');
@@ -596,10 +602,13 @@ class WorkflowTest extends TestCase
             'role' => Role::Field, 'password' => 'TestPassword123!',
         ]);
 
-        $this->actingAs($this->mel)->get(route('program.matrix', $this->program))->assertOk()->assertSee('Donor tambahan');
+        $this->program->fundings()->create([
+            'donor_id' => $this->donor->id, 'starts_on' => '2026-04-01', 'ends_on' => '2027-04-30',
+        ]);
+        $this->actingAs($this->mel)->get(route('program.matrix', $this->program))->assertOk()->assertSee('Donor tambahan')
+            ->assertDontSee('name="primary_starts_on"', false)->assertDontSee('name="primary_ends_on"', false);
         $this->post(route('program.matrix.save', $this->program), [
             'matrix_revision' => 0,
-            'primary_starts_on' => '2026-04-01', 'primary_ends_on' => '2027-04-30',
             'fundings' => [3 => ['donor_id' => $cofunder->id, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31']],
             'locations' => [
                 ['regency' => 'Lebong', 'village' => 'Desa Uji'],
@@ -623,7 +632,7 @@ class WorkflowTest extends TestCase
         $this->assertSame(Role::Field, $outside->fresh()->role);
 
         $this->actingAs($this->field)->get(route('program', $this->program))->assertOk()
-            ->assertSee($this->activity->name)->assertSee('30 April 2027')->assertSee('31 Desember 2027')
+            ->assertSee($this->activity->name)->assertDontSee('30 April 2027')->assertSee('31 Desember 2027')
             ->assertSee('Desa Uji, Lebong')->assertSee('Enggano, Bengkulu Utara')->assertSee('Safeguard')
             ->assertDontSee('Atur matriks proyek');
         foreach ([$this->donor, $cofunder] as $donor) {
@@ -635,6 +644,31 @@ class WorkflowTest extends TestCase
         $this->actingAs($outside)->get(route('activity', $this->activity))->assertNotFound();
         $this->get(route('program', $this->program))->assertNotFound();
         $this->post(route('program.matrix.save', $this->program), ['matrix_revision' => 1])->assertForbidden();
+    }
+
+    public function test_missing_project_periods_are_backfilled_only_from_primary_funding(): void
+    {
+        $extraDonor = Donor::create(['name' => 'Donor tambahan lama']);
+        $this->program->update(['donor_id' => $this->donor->id]);
+        $period = ['donor_id' => $this->donor->id, 'starts_on' => '2026-04-01', 'ends_on' => '2027-04-30'];
+        $this->program->fundings()->create($period);
+        $known = Program::create([
+            'name' => 'Proyek dengan periode', 'donor_id' => $this->donor->id,
+            'starts_on' => '2026-01-01', 'ends_on' => '2027-12-31',
+        ]);
+        $known->fundings()->create($period);
+        $additionalOnly = Program::create(['name' => 'Pendanaan tambahan saja', 'donor_id' => $this->donor->id]);
+        $additionalOnly->fundings()->create([...$period, 'donor_id' => $extraDonor->id]);
+
+        $migration = require database_path('migrations/2026_01_12_000000_backfill_project_periods_from_primary_funding.php');
+        $migration->up();
+
+        $this->assertSame('2026-04-01', $this->program->refresh()->starts_on->toDateString());
+        $this->assertSame('2027-04-30', $this->program->ends_on->toDateString());
+        $this->assertSame('2027-12-31', $known->refresh()->ends_on->toDateString());
+        $this->assertNull($additionalOnly->refresh()->starts_on);
+        $this->assertNull($additionalOnly->ends_on);
+        $this->assertDatabaseCount('program_fundings', 3);
     }
 
     public function test_project_matrix_validates_funding_and_pic_changes_and_rejects_stale_edits(): void
@@ -649,12 +683,11 @@ class WorkflowTest extends TestCase
 
         $this->actingAs($this->manager)->post($url, [
             'matrix_revision' => 0,
-            'primary_starts_on' => '2026-01-01',
             'fundings' => [
                 ['donor_id' => $this->donor->id],
                 ['donor_id' => $extraDonor->id, 'starts_on' => '2026-01-05', 'ends_on' => '2026-01-03'],
             ],
-        ])->assertSessionHasErrors(['primary_ends_on', 'fundings.0.donor_id', 'fundings.1.ends_on']);
+        ])->assertSessionHasErrors(['fundings.0.donor_id', 'fundings.1.ends_on']);
         $this->post($url, [
             'matrix_revision' => 0,
             'fundings' => [['donor_id' => $extraDonor->id], ['donor_id' => $extraDonor->id]],
@@ -1462,8 +1495,6 @@ class WorkflowTest extends TestCase
     private function requiredProjectMatrix(): array
     {
         return [
-            'primary_starts_on' => '2027-01-01',
-            'primary_ends_on' => '2027-01-31',
             'locations' => [['regency' => 'Lebong']],
             'pics' => [
                 ['role' => 'po', 'user_id' => $this->field->id],

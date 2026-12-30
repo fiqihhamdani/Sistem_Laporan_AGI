@@ -24,7 +24,7 @@
                             <dt>Donor utama</dt>
                             <dd>
                                 <a class="text-link" href="{{ route('programs', ['donor' => $program->donor_id]) }}">{{ $program->donor->name }}</a>
-                                <x-project-matrix.funding-period :funding="$program->fundings->firstWhere('donor_id', $program->donor_id)" />
+                                <span class="matrix-note">Mengikuti periode proyek</span>
                             </dd>
                         </div>
                         @foreach($program->fundings->where('donor_id', '!=', $program->donor_id) as $funding)

@@ -361,12 +361,18 @@
 }
 
 .project-matrix-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; }
-.project-matrix-create .matrix-team-panel { grid-column: 1 / -1; }
-.project-matrix-create .matrix-team-panel [data-report-rows] {
+.project-matrix-layout .matrix-team-panel,
+.project-matrix-create .matrix-funding-panel { grid-column: 1 / -1; }
+.matrix-team-panel [data-report-rows] {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
 }
-.project-matrix-create .matrix-team-panel .report-fields { grid-template-columns: minmax(0, 1fr); }
+.matrix-team-panel .report-fields { grid-template-columns: minmax(0, 1fr); }
 .matrix-funding-panel .report-fields > label:first-child { grid-column: 1 / -1; }
+
+@media (min-width: 961px) {
+    .project-matrix-create .matrix-funding-panel .report-fields { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); }
+    .project-matrix-create .matrix-funding-panel .report-fields > label:first-child { grid-column: auto; }
+}
 .button.secondary.matrix-add-row { background: transparent; border-style: dashed; color: var(--accent); }
 .button.secondary.matrix-add-row:hover { background: var(--accent-wash); }
 .matrix-action { margin-bottom: 1rem; }

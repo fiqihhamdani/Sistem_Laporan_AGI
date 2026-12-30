@@ -47,7 +47,7 @@
                         </label>
                     </div>
                     <output class="muted" for="starts_on ends_on" data-project-duration aria-live="polite" hidden></output>
-                    <small class="muted">Durasi mencakup tanggal mulai dan tanggal selesai.</small>
+                    <small class="muted">Periode ini juga berlaku untuk pendanaan donor utama.</small>
                 </fieldset>
                 <label>Deskripsi
                     <span class="description-meta"><small class="muted">Opsional</small><small class="muted" data-description-count hidden></small></span>
@@ -60,7 +60,7 @@
             <section class="form-stack" aria-labelledby="project-matrix-title">
                 <header class="matrix-form-heading">
                     <h2 id="project-matrix-title">Matriks proyek</h2>
-                    <p class="muted">Wajib diisi. Lengkapi pendanaan donor utama, lokasi, Koord, dan PIC PO, FINC, serta MEL.</p>
+                    <p class="muted">Wajib diisi. Lengkapi lokasi, Koord, dan PIC PO, FINC, serta MEL.</p>
                 </header>
                 <x-project-matrix.fields :$program :$donors :$accounts>
                     <x-slot:coordinator>

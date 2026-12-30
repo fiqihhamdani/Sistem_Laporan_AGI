@@ -1,7 +1,6 @@
 @props(['program', 'donors', 'accounts'])
 
 @php
-    $primary = $program->exists ? $program->fundings->firstWhere('donor_id', $program->donor_id) : null;
     $fundings = ($program->exists ? $program->fundings : collect())->where('donor_id', '!=', $program->donor_id)->map(fn ($funding) => [
         'donor_id' => $funding->donor_id,
         'starts_on' => $funding->starts_on?->toDateString(),
@@ -14,30 +13,6 @@
 @endphp
 
 <div @class(['project-matrix-layout', 'project-matrix-create' => !$program->exists])>
-    <section class="panel entry-form form-stack" aria-labelledby="matrix-primary-title">
-        <h2 id="matrix-primary-title">Pendanaan donor utama</h2>
-        @if(!$program->exists || $program->donor)
-            @if($program->exists)<p><strong>{{ $program->donor->name }}</strong></p>@endif
-            <p class="muted">{{ $program->exists ? 'Donor ini digunakan dalam Itinerary. Isi periode pendanaan jika kedua tanggal sudah diketahui.' : 'Isi tanggal mulai dan selesai pendanaan donor utama.' }}</p>
-            <div class="entry-date-fields form-grid">
-                @foreach(['primary_starts_on' => 'Mulai pendanaan', 'primary_ends_on' => 'Selesai pendanaan'] as $name => $label)
-                    @php
-                        $stored = $name === 'primary_starts_on' ? $primary?->starts_on : $primary?->ends_on;
-                        $value = old($name, $stored?->toDateString());
-                    @endphp
-                    <label>{{ $label }}
-                        <input type="date" @required(!$program->exists) name="{{ $name }}" value="{{ is_scalar($value) ? $value : '' }}" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
-                        <x-field-error :name="$name" />
-                    </label>
-                @endforeach
-            </div>
-        @else
-            <p class="muted">Tetapkan donor utama sebelum mengisi pendanaan.</p>
-            @can('manage', \App\Models\Program::class)
-                <a class="text-link" href="{{ route('program.edit', $program) }}">Ubah proyek</a>
-            @endcan
-        @endif
-    </section>
     @if(!$program->exists || $program->donor)
         <x-project-matrix.group name="fundings" title="Donor tambahan" class="matrix-funding-panel" add-label="Tambah donor pendamping" :data-distinct-primary-donor="!$program->exists" :items="$fundings" :fields="[
             'donor_id' => ['label' => 'Donor', 'options' => $donors->pluck('name', 'id')->all()],
