@@ -359,6 +359,16 @@
 }
 
 .project-matrix-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; }
+.matrix-disclosure > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .85rem clamp(1rem, 2vw, 1.4rem);
+}
+.matrix-disclosure > summary small { display: block; margin-top: .2rem; }
+.matrix-disclosure > summary svg { flex: none; }
+.matrix-disclosure[open] > summary { margin-bottom: .75rem; }
 .matrix-action { margin-bottom: 1rem; }
 .matrix-list { display: grid; gap: .4rem; list-style: none; margin: 0; padding: 0; }
 .matrix-note { display: block; color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }

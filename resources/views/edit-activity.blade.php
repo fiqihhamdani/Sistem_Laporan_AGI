@@ -56,7 +56,7 @@
                 <x-field-error name="deadline" />
             </div>
             @unless($activity->exists)
-                <p class="muted entry-schedule-note">Kepala Program Kerja menetapkan jadwal dan tim lapangan setelah kegiatan dibuat.</p>
+                <p class="muted entry-schedule-note">Koord menetapkan jadwal dan tim lapangan setelah kegiatan dibuat.</p>
             @endunless
             <div class="entry-actions">
                 <a class="button secondary" href="{{ $activity->exists ? route('activity', $activity) : route('program', $program) }}">Batal</a>

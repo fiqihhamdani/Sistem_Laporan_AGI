@@ -19,7 +19,7 @@
                 <span>{{ $activity->scheduleLabel() }}</span>
             </div>
             @if($proposing)
-                <p class="muted entry-schedule-note">Kepala Program Kerja akan meninjau usulan Anda dan menetapkan jadwal resmi.</p>
+                <p class="muted entry-schedule-note">Koord akan meninjau usulan Anda dan menetapkan jadwal resmi.</p>
             @endif
             <div class="form-grid entry-date-fields">
                 <div class="entry-field">

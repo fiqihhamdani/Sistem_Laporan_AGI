@@ -59,7 +59,14 @@ class Program extends Model
 
     public function heads()
     {
-        return $this->users()->activeWithRole(Role::Lead);
+        return $this->users()->withPivot('coordination_note')->eligibleCoordinators();
+    }
+
+    public function isCoordinatedBy(User $user): bool
+    {
+        return $this->relationLoaded('heads')
+            ? $this->heads->contains($user)
+            : $this->heads()->whereKey($user->id)->exists();
     }
 
     public function scopeVisibleTo(Builder $query, User $user): Builder

@@ -17,7 +17,13 @@ class ActivityPolicy
 
     public function plan(User $user, Activity $activity): bool
     {
-        return $user->role === Role::Lead && $this->view($user, $activity)->allowed();
+        return $user->active && in_array($user->role, Role::COORDINATOR_ROLES, true)
+            && $activity->program->isCoordinatedBy($user);
+    }
+
+    public function workOn(User $user, Activity $activity): bool
+    {
+        return $user->role === Role::Field ? $this->view($user, $activity)->allowed() : $this->plan($user, $activity);
     }
 
     public function proposeSchedule(User $user, Activity $activity): bool

@@ -6,7 +6,7 @@
     $rows = $rows ?: [[]];
 @endphp
 
-<section class="panel entry-form form-stack" aria-labelledby="matrix-{{ $name }}-title"
+<section {{ $attributes->class('panel entry-form form-stack') }} aria-labelledby="matrix-{{ $name }}-title"
          data-report-group data-next-row="{{ count($rows) }}">
     <h2 id="matrix-{{ $name }}-title">{{ $title }}</h2>
     {{ $slot }}

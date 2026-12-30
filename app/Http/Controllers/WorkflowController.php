@@ -157,6 +157,7 @@ class WorkflowController extends Controller
 
     private function openSubmission(Activity $activity, Document $document): Document
     {
+        Gate::authorize('workOn', $activity);
         $stage = $activity->stages()->findOrFail($document->stage_id);
         $stage->setRelation('activity', $activity);
         $doc = $stage->documents()->findOrFail($document->id);
@@ -243,6 +244,7 @@ class WorkflowController extends Controller
             Workflow::require($stage->isActive() && $stage->state !== 'approved'
                 && $doc->state === 'pending' && $latest?->id === (int) $fields['version_id'],
                 'Versi ini sudah berubah, telah diperiksa, atau tahapnya tidak terbuka.');
+            abort_if($latest->submitted_by === $request->user()->id, 403);
             $latest->review()->create(Workflow::actor($request->user()) + [
                 'decision' => $fields['decision'],
                 'note' => $fields['note'] ?? null,
@@ -301,9 +303,10 @@ class WorkflowController extends Controller
     public function address(Request $request, Stage $stage)
     {
         Gate::authorize('view', $stage->activity);
-        abort_unless($request->user()->role->isAssignedTeam(), 403);
+        Gate::authorize('workOn', $stage->activity);
         $fields = $request->validate(['note' => ['required', 'string', 'max:3000']]);
         $this->workflow->change($stage->activity, function (Activity $activity) use ($stage, $request, $fields) {
+            Gate::authorize('workOn', $activity);
             $stage = $activity->stages()->findOrFail($stage->id);
             Workflow::require($stage->state === 'returned' && $stage->no_documents && $stage->documents()->doesntExist(), 'Tahap ini tidak menunggu catatan perbaikan.');
             $stage->decisions()->create(Workflow::actor($request->user()) + ['decision' => 'address', 'note' => $fields['note']]);

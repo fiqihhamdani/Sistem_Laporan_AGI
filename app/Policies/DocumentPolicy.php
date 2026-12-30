@@ -19,13 +19,14 @@ class DocumentPolicy
     {
         return $this->view($user, $document)->denied()
             ? Response::denyAsNotFound()
-            : ($user->role->isAssignedTeam() ? Response::allow() : Response::deny());
+            : ($user->can('workOn', $document->stage->activity) ? Response::allow() : Response::deny());
     }
 
     public function review(User $user, Document $document): bool
     {
         return $this->view($user, $document)->allowed()
             && ($user->role === $document->reviewer()
-                || ($user->role === Role::Mel && $document->reviewer() === Role::Program));
+                || ($user->role === Role::Mel && $document->reviewer() === Role::Program))
+            && ($document->relationLoaded('versions') ? $document->versions->first() : $document->latestVersion)?->submitted_by !== $user->id;
     }
 }

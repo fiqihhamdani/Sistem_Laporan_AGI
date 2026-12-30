@@ -1,18 +1,8 @@
-<x-layout title="Tentukan Kepala Program" section="Proyek">
-    <a class="back-link" href="{{ route('program', $program) }}">← {{ $program->name }}</a>
-    <x-cinematic.page-heading title="Tentukan Kepala Program" :description="$program->name" />
+<x-layout title="Tentukan Koord" section="Proyek">
+    <x-cinematic.page-heading title="Tentukan Koord" :description="$program->name" :back="route('program', $program)" back-label="Kembali ke proyek" />
     <form class="panel form-panel form-stack" method="post" action="{{ route('program.assign', $program) }}">
         @csrf
-        <fieldset>
-            <legend>Kepala Program Kerja aktif</legend>
-            <p class="muted entry-schedule-note">Kepala Program Kerja yang dipilih dapat mengatur jadwal dan staf pada setiap kegiatan proyek ini.</p>
-            @forelse($heads as $person)
-                <label class="checkbox activity-staff-option"><input type="checkbox" name="users[]" value="{{ $person->id }}" @checked(in_array($person->id, (array) old('users', $assigned)))> {{ $person->name }}</label>
-            @empty
-                <p class="muted entry-schedule-note">Belum ada akun Kepala Program Kerja aktif.</p>
-            @endforelse
-            <x-field-error name="users" />
-        </fieldset>
+        <x-project-matrix.coordinator-fields :$heads :$assigned />
         <button class="button primary">Simpan penugasan</button>
     </form>
 </x-layout>

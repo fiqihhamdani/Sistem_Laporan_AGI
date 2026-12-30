@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProgramPic extends Model
 {
-    public const ROLES = ['koord' => 'Koord', 'po' => 'PO', 'finc' => 'FINC', 'mel' => 'MEL'];
+    public const ROLES = ['po' => 'PO', 'finc' => 'FINC', 'mel' => 'MEL'];
 
     protected $fillable = ['user_id', 'role', 'note'];
 

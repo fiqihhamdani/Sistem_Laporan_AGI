@@ -50,7 +50,7 @@ class ActivityPlanningController extends Controller
             ]);
         });
 
-        return to_route('activity', $activity)->with('notice', 'Usulan jadwal disimpan untuk ditinjau Kepala Program Kerja.');
+        return to_route('activity', $activity)->with('notice', 'Usulan jadwal disimpan untuk ditinjau Koord.');
     }
 
     public function teamForm(Activity $activity)

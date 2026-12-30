@@ -10,6 +10,7 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\ActivityRequirements;
 use App\Services\ProgramDeletion;
+use App\Services\ProjectMatrix;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -29,13 +30,16 @@ class ManagementController extends Controller
         }
         $selectedDonor = $program?->donor_id ?? $donors->find($request->integer('donor'))?->id;
 
-        return view('edit-program', ['program' => $program ?? new Program, 'donors' => $donors, 'selectedDonor' => $selectedDonor]);
+        $accounts = $program ? collect() : User::where('active', true)->orderBy('name')->orderBy('id')->get();
+        $heads = $accounts->whereIn('role', Role::COORDINATOR_ROLES);
+
+        return view('edit-program', ['program' => $program ?? new Program, ...compact('donors', 'selectedDonor', 'accounts', 'heads')]);
     }
 
-    public function saveProgram(Request $request, ?Program $program = null)
+    public function saveProgram(Request $request, ProjectMatrix $matrix, ?Program $program = null)
     {
         Gate::authorize($program ? 'manage' : 'create', Program::class);
-        $program = DB::transaction(function () use ($program, $request) {
+        $program = DB::transaction(function () use ($program, $request, $matrix) {
             $current = $program ? Program::lockForUpdate()->findOrFail($program->id) : new Program;
             $donorRequired = ! $current->exists || $current->donor_id !== null;
             $datesRequired = ! $current->exists || ($current->starts_on !== null && $request->hasAny(['starts_on', 'ends_on']));
@@ -51,14 +55,24 @@ class ManagementController extends Controller
                 'ends_on.required_with' => 'Isi tanggal selesai proyek jika tanggal mulai diisi.',
                 'ends_on.after_or_equal' => 'Tanggal selesai proyek tidak boleh lebih awal dari tanggal mulai proyek.',
             ]);
+            if (! $program) {
+                $matrixFields = $matrix->validate($request, (int) $fields['donor_id']);
+                $coordinator = $this->validateCoordinator($request);
+            }
+
             $current->fill($fields);
             if ($current->exists && $current->isDirty('donor_id')) {
                 $current->matrix_revision++;
             }
             $current->save();
 
+            if (! $program) {
+                $matrix->replace($current, $matrixFields);
+                $this->syncCoordinator($current, $coordinator);
+            }
+
             return $current;
-        });
+        }, 3);
 
         return to_route('program', $program)->with('notice', 'Proyek disimpan.');
     }
@@ -93,8 +107,8 @@ class ManagementController extends Controller
     public function assignForm(Program $program)
     {
         Gate::authorize('assign', Program::class);
-        $heads = User::activeWithRole(Role::Lead)->orderBy('name')->orderBy('id')->get();
-        $assigned = $program->heads()->pluck('users.id')->all();
+        $heads = User::eligibleCoordinators()->orderBy('name')->orderBy('id')->get();
+        $assigned = $program->heads()->orderBy('users.name')->orderBy('users.id')->get();
 
         return view('assign', compact('program', 'heads', 'assigned'));
     }
@@ -102,23 +116,43 @@ class ManagementController extends Controller
     public function assign(Request $request, Program $program)
     {
         Gate::authorize('assign', Program::class);
-        $fields = $request->validate([
-            'users' => ['sometimes', 'array', 'list'],
-            'users.*' => ['integer', 'min:1', 'distinct'],
-        ]);
+        $fields = $this->validateCoordinator($request);
         DB::transaction(function () use ($program, $fields) {
             $locked = Program::lockForUpdate()->findOrFail($program->id);
-            $ids = $fields['users'] ?? [];
-            $eligible = User::activeWithRole(Role::Lead)->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
-            if ($eligible->count() !== count($ids)) {
-                throw ValidationException::withMessages(['users' => 'Pilih akun Kepala Program Kerja yang aktif.']);
-            }
-            $removed = $locked->users()->where('users.role', Role::Lead->value)->pluck('users.id')->diff($eligible);
-            $locked->users()->detach($removed->all());
-            $locked->users()->syncWithoutDetaching($eligible->all());
+            $this->syncCoordinator($locked, $fields);
         }, 3);
 
-        return to_route('program', $program)->with('notice', 'Penunjukan Kepala Program Kerja disimpan.');
+        return to_route('program', $program)->with('notice', 'Penunjukan Koord disimpan.');
+    }
+
+    private function validateCoordinator(Request $request): array
+    {
+        if ($request->input('users') === [null]) {
+            $request->merge(['users' => []]);
+        }
+
+        return $request->validate([
+            'users' => ['sometimes', 'array', 'list', 'max:1'],
+            'users.*' => ['integer', 'min:1'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'users.max' => 'Pilih satu Koord untuk proyek ini.',
+        ]);
+    }
+
+    private function syncCoordinator(Program $program, array $fields): void
+    {
+        $ids = $fields['users'] ?? [];
+        $eligible = User::eligibleCoordinators()->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
+        if ($eligible->count() !== count($ids)) {
+            throw ValidationException::withMessages(['users' => 'Pilih akun Kepala Program Kerja atau Manager Program yang aktif.']);
+        }
+        $removed = $program->users()->whereIn('users.role', Role::COORDINATOR_ROLES)->pluck('users.id')->diff($eligible);
+        $program->users()->detach($removed->all());
+        foreach ($eligible as $id) {
+            $pivot = array_key_exists('note', $fields) ? ['coordination_note' => $fields['note']] : [];
+            $program->users()->syncWithoutDetaching([$id => $pivot]);
+        }
     }
 
     public function activityForm(Program $program, ?Activity $activity = null)
@@ -199,7 +233,7 @@ class ManagementController extends Controller
                 ->where('name', 'like', "%$search%")->orWhere('email', 'like', "%$search%")))
             ->when($role, fn ($query) => $query->where('role', $role->value))
             ->when($assignment, fn ($query) => $query->where(fn ($scope) => $scope
-                ->where(fn ($head) => $head->where('role', Role::Lead->value)
+                ->where(fn ($head) => $head->whereIn('role', Role::COORDINATOR_ROLES)
                     ->whereHas('programs', fn ($program) => $program->whereKey($assignment->id)))
                 ->orWhere(fn ($field) => $field->where('role', Role::Field->value)
                     ->whereHas('activityAssignments', fn ($activity) => $activity->whereBelongsTo($assignment)))))

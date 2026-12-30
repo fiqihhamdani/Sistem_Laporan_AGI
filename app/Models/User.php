@@ -36,4 +36,9 @@ class User extends Authenticatable
     {
         return $query->where('users.active', true)->where('users.role', $role->value);
     }
+
+    public function scopeEligibleCoordinators(Builder $query): Builder
+    {
+        return $query->where('users.active', true)->whereIn('users.role', Role::COORDINATOR_ROLES);
+    }
 }

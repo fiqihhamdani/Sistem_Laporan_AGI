@@ -11,6 +11,8 @@ enum Role: string
     case Lead = 'lead';
     case Field = 'field';
 
+    public const COORDINATOR_ROLES = [self::Lead, self::Program];
+
     public function label(): string
     {
         return match ($this) {

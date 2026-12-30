@@ -78,7 +78,16 @@ for (const group of document.querySelectorAll('[data-report-group]')) {
     const rows = group.querySelector('[data-report-rows]');
     const template = group.querySelector('template');
     const add = group.querySelector('[data-report-add]');
+    const primaryDonor = group.hasAttribute('data-distinct-primary-donor')
+        ? group.closest('form').elements.donor_id
+        : null;
     let nextIndex = Number(group.dataset.nextRow);
+
+    const updateDonorOptions = () => {
+        for (const option of rows.querySelectorAll('select[name$="[donor_id]"] option')) {
+            option.disabled = option.value !== '' && option.value === primaryDonor.value && !option.selected;
+        }
+    };
 
     const updateActions = () => {
         add.hidden = false;
@@ -86,6 +95,7 @@ for (const group of document.querySelectorAll('[data-report-group]')) {
         for (const remove of rows.querySelectorAll('[data-report-remove]')) {
             remove.hidden = rows.children.length === 1;
         }
+        if (primaryDonor) updateDonorOptions();
     };
 
     add.addEventListener('click', () => {
@@ -105,6 +115,10 @@ for (const group of document.querySelectorAll('[data-report-group]')) {
         updateActions();
         add.focus();
     });
+    if (primaryDonor) {
+        primaryDonor.addEventListener('change', updateDonorOptions);
+        rows.addEventListener('change', updateDonorOptions);
+    }
     updateActions();
 }
 

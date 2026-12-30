@@ -2,7 +2,7 @@
     @php
         $user = auth()->user();
         $manager = $user->role === \App\Enums\Role::Program;
-        $team = $user->role->isAssignedTeam();
+        $team = $user->can('workOn', $activity);
         $configurable = $manager && \App\Services\Workflow::isConfigurable($stage);
         $missingPjumPrerequisites = $manager && !$configurable ? \App\Services\Workflow::missingPjumPrerequisites($stage) : [];
         $canDecide = \App\Services\Workflow::canDecide($user, $stage);

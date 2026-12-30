@@ -1,7 +1,7 @@
 <x-layout :title="$program->name" section="Proyek">
     <x-cinematic.page-heading class="project-heading" :title="$program->name" :description="$program->description" :back="route('programs')" back-label="Semua proyek">
         @can('assign', \App\Models\Program::class)
-            <a class="button secondary" href="{{ route('program.team', $program) }}">Tentukan Kepala Program</a>
+            <a class="button secondary" href="{{ route('program.team', $program) }}">Tentukan Koord</a>
         @endcan
         @can('manage', \App\Models\Program::class)
             <a class="button secondary" href="{{ route('program.edit', $program) }}">Ubah proyek</a>
@@ -69,7 +69,21 @@
             <section class="panel catalog-filters" aria-labelledby="program-team-title">
                 <h2 id="program-team-title">Tim proyek</h2>
                 <dl>
-                    <div><dt>Kepala Program Kerja</dt><dd>{{ $program->heads->pluck('name')->join(', ') ?: 'Belum ditunjuk' }}</dd></div>
+                    <div>
+                        <dt>Koord (Kepala Program)</dt>
+                        <dd>
+                            <ul class="matrix-list">
+                                @forelse($program->heads as $head)
+                                    <li>
+                                        {{ $head->name }}
+                                        @if($head->pivot->coordination_note)<span class="matrix-note">{{ $head->pivot->coordination_note }}</span>@endif
+                                    </li>
+                                @empty
+                                    <li class="muted">Belum ditunjuk</li>
+                                @endforelse
+                            </ul>
+                        </dd>
+                    </div>
                     @php $pics = $program->pics->groupBy('role'); @endphp
                     @foreach(\App\Models\ProgramPic::ROLES as $role => $label)
                         <div>

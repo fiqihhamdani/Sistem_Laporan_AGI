@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\Role;
 use App\Models\Activity;
 use App\Models\Document;
+use App\Models\Program;
 use App\Models\Stage;
 use App\Models\User;
 use Closure;
@@ -18,7 +19,9 @@ class Workflow
     public function change(Activity $activity, Closure $action): mixed
     {
         return DB::transaction(function () use ($activity, $action) {
-            $locked = Activity::query()->lockForUpdate()->findOrFail($activity->id);
+            $program = Program::lockForUpdate()->findOrFail($activity->program_id);
+            $locked = $program->activities()->lockForUpdate()->findOrFail($activity->id);
+            $locked->setRelation('program', $program);
             Gate::authorize('view', $locked);
 
             return $action($locked);

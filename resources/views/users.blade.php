@@ -32,6 +32,7 @@
                         @php
                             $assignmentNames = match ($person->role) {
                                 \App\Enums\Role::Lead => $person->programs->pluck('name')->join(', '),
+                                \App\Enums\Role::Program => $person->programs->pluck('name')->join(', ') ?: 'Lintas proyek',
                                 \App\Enums\Role::Field => $person->activityAssignments->pluck('program')->unique('id')->pluck('name')->join(', '),
                                 default => 'Lintas proyek',
                             };

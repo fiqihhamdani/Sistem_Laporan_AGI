@@ -31,6 +31,9 @@ class MonitoringController extends Controller
         $programs->load(['activities' => fn ($activities) => $activities->visibleTo($user)->with('stages.documents')]);
 
         $role = $user->role;
+        if ($role === Role::Program) {
+            $programs->load('heads');
+        }
         $activities = $programs->flatMap->activities;
         $financeCounts = array_fill_keys(array_keys(Document::STATUSES), 0);
         $financeState = $request->query('keuangan', 'pending');
@@ -51,6 +54,7 @@ class MonitoringController extends Controller
         $tasks = [];
         foreach ($programs as $program) {
             $programCounts = array_fill_keys(array_keys(Activity::STATUSES), 0);
+            $assignedTeam = $role->isAssignedTeam() || ($role === Role::Program && $program->isCoordinatedBy($user));
             foreach ($program->activities as $activity) {
                 $activity->setRelation('program', $program);
                 $status = $activity->status();
@@ -86,11 +90,11 @@ class MonitoringController extends Controller
                     if ($stage->documents->isEmpty() && ! $stage->no_documents && ($monitorAll || $user->role === Role::Program)) {
                         $tasks[] = [$program, $activity, $stage, 'Tetapkan dokumen wajib', 'Manager Program', $activity->deadline, null];
                     }
-                    if ($stage->documents->isEmpty() && $stage->state === 'returned' && ($monitorAll || $user->role->isAssignedTeam())) {
+                    if ($stage->documents->isEmpty() && $stage->state === 'returned' && ($monitorAll || $assignedTeam)) {
                         $tasks[] = [$program, $activity, $stage, 'Tahap perlu perbaikan', 'Tim proyek', $activity->deadline, null];
                     }
                     foreach ($stage->documents as $doc) {
-                        $assignedWork = $user->role->isAssignedTeam() && in_array($doc->state, ['missing', 'revision'], true);
+                        $assignedWork = $assignedTeam && in_array($doc->state, ['missing', 'revision'], true);
                         $reviewWork = $doc->state === 'pending' && $user->can('review', $doc);
                         if ($assignedWork || $reviewWork || ($monitorAll && $doc->state !== 'approved')) {
                             $owner = $doc->state === 'pending' ? $doc->reviewerLabel() : 'Tim proyek';
@@ -293,13 +297,13 @@ class MonitoringController extends Controller
     public function activity(Request $request, Activity $activity)
     {
         Gate::authorize('view', $activity);
-        $activity->load('program.donor', 'stages.decisions', 'stages.documents.versions.review', 'stages.documents.versions.attachments');
+        $activity->load('program.donor', 'program.heads', 'stages.decisions', 'stages.documents.versions.review', 'stages.documents.versions.attachments');
         $fieldTeam = $activity->activeFieldTeam()->orderBy('users.name')->orderBy('users.id')->get();
         $status = $activity->status();
         $phase = $request->query('tahap', $activity->ended_at ? 'after' : 'before') === 'after' ? 'after' : 'before';
         $stage = $activity->stage($phase);
         $stage->setRelation('activity', $activity);
-        if ($request->user()->role->isAssignedTeam()) {
+        if ($request->user()->can('workOn', $activity)) {
             $stage->documents->load(['drafts' => fn ($drafts) => $drafts->where('user_id', $request->user()->id)]);
         }
         foreach ($stage->documents as $document) {
