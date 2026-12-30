@@ -31,17 +31,17 @@ Seeder membuat Donor Contoh AGI dan proyek Penguatan Organisasi Masyarakat Sipil
 | --- | --- |
 | `director@akar.test` | Direktur Utama |
 | `program@akar.test` | Manager Program |
-| `mel@akar.test` | Manager MEL |
+| `mel@akar.test` | Tim MEL |
 | `finance@akar.test` | Tim Keuangan |
 | `lead@akar.test` | Kepala Program Kerja |
 | `field@akar.test` | Staf Lapangan |
 
-Kepala Program Kerja contoh ditunjuk untuk proyek Penguatan Organisasi Masyarakat Sipil. Staf Lapangan contoh ditugaskan pada tiga kegiatan dalam proyek tersebut. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program atau Manager MEL.
+Kepala Program Kerja contoh ditunjuk untuk proyek Penguatan Organisasi Masyarakat Sipil. Staf Lapangan contoh ditugaskan pada tiga kegiatan dalam proyek tersebut. Untuk mencoba alur revisi, buka **Pelatihan Manajemen Organisasi** sebagai Staf Lapangan. Ajukan ulang **Rencana Anggaran Biaya** memakai `database/seeders/dokumen-contoh.pdf`. Periksa RAB sebagai Tim Keuangan dan **Kerangka Acuan Kegiatan** sebagai Manager Program. Berikan persetujuan tahap sebagai Manager Program atau Tim MEL.
 
-Untuk instalasi tanpa data contoh, buat akun Manager MEL pertama melalui perintah interaktif ini. Manager MEL dapat membuat akun lain dari menu **Pengguna**.
+Untuk instalasi tanpa data contoh, buat akun Tim MEL pertama melalui perintah interaktif ini. Tim MEL dapat membuat akun lain dari menu **Pengguna**.
 
 ```bash
-docker compose exec app php artisan agi:create-mel mel@organisasi.example "Manager MEL"
+docker compose exec app php artisan agi:create-mel mel@organisasi.example "Tim MEL"
 ```
 
 ### Menjalankan tanpa Docker
@@ -63,8 +63,8 @@ Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan
 
 ## Alur kerja
 
-- Pada formulir **Proyek baru**, buka **Matriks proyek** untuk mengisi pendanaan, lokasi, Koord, serta PIC PO, FINC, dan MEL. Semua isian matriks bersifat opsional dan disimpan bersama proyek. Untuk memperbaruinya, buka **Atur matriks proyek** atau **Tentukan Koord** di detail proyek. Penunjukan PIC mencatat tanggung jawab dan catatan tugas. Hak akses kegiatan mengikuti aturan penugasan yang berlaku.
-- Manager Program dan Manager MEL menambahkan nama donor melalui menu Donor, lalu membuat proyek dengan memilih donor utama. Nama proyek wajib diisi dan deskripsi opsional. Dari detail proyek, buat kegiatan dengan kode yang unik dalam proyeknya. Migrasi kode memberi kegiatan lama kode awal berbentuk `KEG-{id}` yang dapat diubah.
+- Pada formulir **Proyek baru**, **Matriks proyek** langsung tampil. Isi periode pendanaan donor utama, minimal satu lokasi dengan Kabupaten/Kota, satu Koord, serta minimal satu PIC untuk setiap peran PO, FINC, dan MEL. Donor tambahan bersifat opsional dan periodenya diisi jika donor tersebut ditambahkan. Untuk memperbaruinya, buka **Atur matriks proyek** atau **Tentukan Koord** di detail proyek. Penunjukan PIC mencatat tanggung jawab dan catatan tugas. Hak akses kegiatan mengikuti aturan penugasan yang berlaku.
+- Manager Program dan Tim MEL menambahkan nama donor melalui menu Donor, lalu membuat proyek dengan memilih donor utama. Manager Program dapat mengubah dan menghapus donor. Donor yang terkait dengan pendanaan proyek hanya dapat dihapus setelah hubungan pendanaannya dilepas. Nama proyek wajib diisi dan deskripsi opsional. Dari detail proyek, buat kegiatan dengan kode yang unik dalam proyeknya. Migrasi kode memberi kegiatan lama kode awal berbentuk `KEG-{id}` yang dapat diubah.
 - Proyek baru memiliki tanggal mulai dan selesai. Durasi ditampilkan dalam hari kalender, termasuk kedua tanggal. Periode proyek lama bisa dilengkapi dari **Ubah proyek**.
 - Kegiatan baru dibuat tanpa tanggal pelaksanaan. Koord yang ditugaskan pada proyek memilih Staf Lapangan untuk tiap kegiatan dan menetapkan tanggal mulai serta selesai. Staf yang dipilih dapat mengusulkan tanggal. Kalender menampilkan jadwal resmi setelah Koord menetapkannya.
 - Pada instalasi lama, jalankan `php artisan migrate` setelah memperbarui kode. Proyek lama tetap tersedia dengan donor berstatus Belum ditetapkan. Manager Program dapat memilih donor lewat Ubah proyek. Jika Koord lama di matriks berbeda dari Kepala Program yang sudah ditunjuk, penugasan Kepala Program dipakai. Koord lama dari matriks dipindahkan jika akunnya memenuhi syarat dan proyek belum memiliki Koord aktif. Tautan lama dengan awalan `/program` tetap bisa dibuka.
@@ -73,16 +73,16 @@ Instalasi ini menggunakan server pengembangan Laravel. Untuk deployment, arahkan
 - Formulir dapat disimpan sebagai draf per akun. Setelah diajukan, isi formulir dan berkas privatnya masuk ke riwayat versi. Target dan pos anggaran dirujuk dari berkas ToR yang diunggah. Tim memasukkan nilai yang diperlukan saat mengisi laporan hasil dan realisasi.
 - Manager Program dapat menghapus proyek dan kegiatan dari halaman detail. Setelah konfirmasi, penghapusan mencakup dokumen, lampiran, dan riwayat terkait. Penghapusan proyek juga menghapus kegiatan dan penugasannya. Akun pengguna tetap tersedia.
 - Dokumentasi menerima 1–3 foto JPG per pengajuan. Untuk revisi, unggah kembali seluruh foto untuk versi baru. Setiap tindak lanjut dalam Laporan Hasil berisi tindakan, penanggung jawab, tenggat, dan urgensi. Dasbor memakai urgensi tertinggi dari versi terbaru.
-- Manager MEL dan Manager Program menggunakan **Tentukan Koord** untuk menunjuk satu Koord (Kepala Program) per proyek. Akun Kepala Program Kerja atau Manager Program yang aktif dapat dipilih. Koord mengatur jadwal, menugaskan Staf Lapangan, dan mengajukan dokumen pada proyek tersebut. Pemeriksaan dokumen program yang diajukan sendiri dilakukan oleh Manager Program lain atau Manager MEL.
+- Tim MEL dan Manager Program menggunakan **Tentukan Koord** untuk menunjuk satu Koord (Kepala Program) per proyek. Akun Kepala Program Kerja atau Manager Program yang aktif dapat dipilih. Koord mengatur jadwal, menugaskan Staf Lapangan, dan mengajukan dokumen pada proyek tersebut. Pemeriksaan dokumen program yang diajukan sendiri dilakukan oleh Manager Program lain atau Tim MEL.
 - Migrasi mempertahankan akses staf pada kegiatan yang sudah ada saat pembaruan. Penugasan eksplisit dan usulan sebelumnya tetap tersimpan. Menyimpan tim pada kegiatan lama menerapkan pilihan Koord pada akses kegiatan itu.
 - Formulir kegiatan menyimpan Desa/Kelurahan, Kabupaten/Kota, dan detail lokasi secara terpisah. Kegiatan lama tetap menampilkan teks lokasi yang sudah tersimpan.
 - Itinerary memakai donor dari proyek jika sudah ditetapkan dan menyediakan pilihan anggota dari tim kegiatan dan Koord yang ditunjuk, kolom kendaraan dan penginapan terpisah, serta pemilih waktu WIB. Isian lama tetap dapat dibaca.
-- Tim mengajukan dokumen langsung. Pemeriksa ditentukan dari jenis dokumen. Manager Program dan Manager MEL dapat menyetujui atau meminta revisi dokumen proyek pada kedua tahap. Dokumen Keuangan, termasuk PJUM, tetap diperiksa Tim Keuangan. Revisi menyimpan catatan dan pengajuan ulang membuat versi baru.
-- Setiap tahap memerlukan satu persetujuan dari Manager Program atau Manager MEL. Pengesahan Direktur Eksekutif tetap berlaku untuk tahap yang mewajibkannya. Migrasi mempertahankan riwayat dan melanjutkan tahap lama yang dokumennya lengkap serta sudah disetujui Manager Program.
+- Tim mengajukan dokumen langsung. Pemeriksa ditentukan dari jenis dokumen. Manager Program dan Tim MEL dapat menyetujui atau meminta revisi dokumen proyek pada kedua tahap. Dokumen Keuangan, termasuk PJUM, tetap diperiksa Tim Keuangan. Revisi menyimpan catatan dan pengajuan ulang membuat versi baru.
+- Setiap tahap memerlukan satu persetujuan dari Manager Program atau Tim MEL. Pengesahan Direktur Eksekutif tetap berlaku untuk tahap yang mewajibkannya. Migrasi mempertahankan riwayat dan melanjutkan tahap lama yang dokumennya lengkap serta sudah disetujui Manager Program.
 - Pratinjau formulir, PDF, foto, dan dokumen Office dibuka dari versi yang diperiksa. DOCX dan XLSX tampil sebagai PDF jika konversi LibreOffice berhasil. Jika konverter tidak tersedia, aplikasi menampilkan teks dan tabel Word atau sel Excel langsung di laman. Pratinjau Excel ini memuat hingga 8 lembar, 150 baris, dan 40 kolom pertama per lembar. Untuk pratinjau PDF Office di Laragon, isi `OFFICE_PREVIEW_BINARY` dengan jalur LibreOffice, misalnya `OFFICE_PREVIEW_BINARY="C:/Program Files/LibreOffice/program/soffice.com"`. Docker sudah menyediakan LibreOffice.
 - Setelah tahap Sebelum Kegiatan disetujui, tim atau Manager Program dapat memulai kegiatan, lalu menandai akhir pelaksanaan untuk membuka tahap Sesudah Kegiatan. Kegiatan berstatus **Selesai** setelah persetujuan tahap Sesudah Kegiatan.
 - Dasbor menampilkan pekerjaan yang perlu ditangani, status kegiatan, kelengkapan tiap tahap, penanggung jawab, dan tenggat. Catatan keputusan dokumen dan keputusan tahap tersimpan terpisah.
-- Direktur Utama, Manager Program, Manager MEL, dan Kepala Program Kerja memiliki visualisasi monitoring. Filter proyek berlaku untuk ketiga diagram dan mengikuti akses masing-masing akun. Diagram status menghitung kegiatan. Diagram persetujuan menghitung tahap yang sudah dibuka. Diagram dokumen membandingkan jumlah yang disetujui dengan seluruh dokumen wajib sebelum dan sesudah kegiatan, termasuk dokumen pada tahap yang belum dibuka.
+- Direktur Utama, Manager Program, Tim MEL, dan Kepala Program Kerja memiliki visualisasi monitoring. Filter proyek berlaku untuk ketiga diagram dan mengikuti akses masing-masing akun. Diagram status menghitung kegiatan. Diagram persetujuan menghitung tahap yang sudah dibuka. Diagram dokumen membandingkan jumlah yang disetujui dengan seluruh dokumen wajib sebelum dan sesudah kegiatan, termasuk dokumen pada tahap yang belum dibuka.
 
 ## Pengujian
 

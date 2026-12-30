@@ -19,14 +19,14 @@
             <h2 id="matrix-primary-title">Pendanaan donor utama</h2>
             @if(!$program->exists || $program->donor)
                 @if($program->exists)<p><strong>{{ $program->donor->name }}</strong></p>@endif
-                <p class="muted">Donor ini digunakan dalam Itinerary. Isi periode pendanaan jika kedua tanggal sudah diketahui.</p>
+                <p class="muted">{{ $program->exists ? 'Donor ini digunakan dalam Itinerary. Isi periode pendanaan jika kedua tanggal sudah diketahui.' : 'Isi tanggal mulai dan selesai pendanaan donor utama.' }}</p>
                 @foreach(['primary_starts_on' => 'Mulai pendanaan', 'primary_ends_on' => 'Selesai pendanaan'] as $name => $label)
                     @php
                         $stored = $name === 'primary_starts_on' ? $primary?->starts_on : $primary?->ends_on;
                         $value = old($name, $stored?->toDateString());
                     @endphp
                     <label>{{ $label }}
-                        <input type="date" name="{{ $name }}" value="{{ is_scalar($value) ? $value : '' }}" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
+                        <input type="date" @required(!$program->exists) name="{{ $name }}" value="{{ is_scalar($value) ? $value : '' }}" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
                         <x-field-error :name="$name" />
                     </label>
                 @endforeach
@@ -43,7 +43,7 @@
                 'starts_on' => ['label' => 'Mulai pendanaan', 'type' => 'date'],
                 'ends_on' => ['label' => 'Selesai pendanaan', 'type' => 'date'],
             ]">
-                <p class="muted">Tambahkan donor lain yang mendanai proyek ini. Setiap donor dapat memiliki periode sendiri.</p>
+                <p class="muted">{{ $program->exists ? 'Tambahkan donor lain yang mendanai proyek ini. Setiap donor dapat memiliki periode sendiri.' : 'Opsional. Jika ada donor tambahan, isi juga periode pendanaannya.' }}</p>
                 @if($program->exists)
                     <p><a class="text-link" href="{{ route('program.matrix.donor.new', $program) }}">Daftarkan donor baru</a></p>
                 @endif
@@ -57,10 +57,10 @@
             'village' => ['label' => 'Desa/Kelurahan', 'max' => 120],
             'details' => ['label' => 'Detail lokasi', 'type' => 'textarea', 'max' => 500],
         ]">
-            <p class="muted">Isi rincian yang diketahui. Tambahkan baris untuk setiap lokasi.</p>
+            <p class="muted">{{ $program->exists ? 'Isi rincian yang diketahui. Tambahkan baris untuk setiap lokasi.' : 'Isi minimal satu lokasi dengan Kabupaten/Kota. Tambahkan baris untuk lokasi lain.' }}</p>
         </x-project-matrix.group>
         {{ $coordinator ?? '' }}
-        <x-project-matrix.group name="pics" title="PIC proyek" add-label="Tambah PIC" :items="$program->exists ? $program->pics->whereIn('role', array_keys(\App\Models\ProgramPic::ROLES))->values()->toArray() : []" :fields="[
+        <x-project-matrix.group name="pics" title="PIC proyek" add-label="Tambah PIC" :items="$program->exists ? $program->pics->whereIn('role', array_keys(\App\Models\ProgramPic::ROLES))->values()->toArray() : collect(array_keys(\App\Models\ProgramPic::ROLES))->map(fn ($role) => ['role' => $role])->all()" :fields="[
             'role' => ['label' => 'Peran PIC', 'options' => \App\Models\ProgramPic::ROLES],
             'user_id' => ['label' => 'Akun PIC', 'options' => $accountNames, 'unavailable' => $inactiveIds],
             'note' => ['label' => 'Catatan tugas', 'type' => 'textarea', 'max' => 500],
@@ -70,7 +70,7 @@
                     <a class="text-link" href="{{ route('program.team', $program) }}">Tentukan Koord</a>
                 </p>
             @endif
-            <p class="muted">Tambahkan anggota PO, FINC, atau MEL sesuai kebutuhan.</p>
+            <p class="muted">{{ $program->exists ? 'Tambahkan anggota PO, FINC, atau MEL sesuai kebutuhan.' : 'Pilih minimal satu akun untuk masing-masing peran PO, FINC, dan MEL.' }}</p>
         </x-project-matrix.group>
     </div>
 </div>

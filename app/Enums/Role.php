@@ -18,7 +18,7 @@ enum Role: string
         return match ($this) {
             self::Director => 'Direktur Utama',
             self::Program => 'Manager Program',
-            self::Mel => 'Manager MEL',
+            self::Mel => 'Tim MEL',
             self::Finance => 'Tim Keuangan',
             self::Lead => 'Kepala Program Kerja',
             self::Field => 'Staf Lapangan',

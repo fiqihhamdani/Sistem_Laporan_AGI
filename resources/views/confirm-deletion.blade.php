@@ -1,5 +1,5 @@
 <x-layout :$title>
-    <x-cinematic.page-heading :$title :description="$context" :back="$returnUrl" back-label="Kembali ke detail" />
+    <x-cinematic.page-heading :$title :description="$context" :back="$returnUrl" :back-label="$backLabel ?? 'Kembali ke detail'" />
     <form class="panel entry-form form-stack deletion-form" method="post" action="{{ $action }}">
         @csrf
         @method('DELETE')

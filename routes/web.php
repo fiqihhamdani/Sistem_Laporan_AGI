@@ -22,6 +22,10 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/donor', [DonorController::class, 'index'])->name('donors');
     Route::get('/donor/baru', [DonorController::class, 'create'])->name('donor.new');
     Route::post('/donor', [DonorController::class, 'store'])->name('donor.create');
+    Route::get('/donor/{donor}/ubah', [DonorController::class, 'edit'])->name('donor.edit');
+    Route::patch('/donor/{donor}', [DonorController::class, 'update'])->name('donor.update');
+    Route::get('/donor/{donor}/hapus', [DonorController::class, 'confirmDeletion'])->name('donor.delete');
+    Route::delete('/donor/{donor}', [DonorController::class, 'destroy'])->name('donor.destroy');
 
     Route::get('/proyek/{program}/matriks', [ProjectMatrixController::class, 'edit'])->name('program.matrix');
     Route::post('/proyek/{program}/matriks', [ProjectMatrixController::class, 'update'])->name('program.matrix.save');

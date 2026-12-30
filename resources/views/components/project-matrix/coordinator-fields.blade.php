@@ -1,4 +1,4 @@
-@props(['heads', 'assigned' => null])
+@props(['heads', 'assigned' => null, 'required' => false])
 
 @php
     $current = $assigned?->count() === 1 ? $assigned->first() : null;
@@ -11,8 +11,8 @@
     <p class="muted">Koord dari penugasan sebelumnya {{ $assigned->pluck('name')->join(', ') }}. Pilih satu orang saat memperbarui penugasan ini.</p>
 @endif
 <label>Koord (Kepala Program)
-    <select name="users[]" @if($errors->has('users') || $errors->has('users.0')) aria-invalid="true" @endif>
-        <option value="">Belum ditunjuk</option>
+    <select name="users[]" @required($required) @if($errors->has('users') || $errors->has('users.0')) aria-invalid="true" @endif>
+        <option value="">{{ $required ? 'Pilih Koord' : 'Belum ditunjuk' }}</option>
         @foreach($heads as $person)
             <option value="{{ $person->id }}" @selected(in_array($person->id, $selected))>{{ $person->name }} · {{ $person->role->label() }}</option>
         @endforeach

@@ -313,7 +313,7 @@ class WorkflowController extends Controller
             $stage->update(['state' => 'open']);
         });
 
-        return back()->with('notice', 'Perbaikan tahap diajukan ke Manager Program atau Manager MEL.');
+        return back()->with('notice', 'Perbaikan tahap diajukan ke Manager Program atau Tim MEL.');
     }
 
     public function lifecycle(Request $request, Activity $activity, string $action)

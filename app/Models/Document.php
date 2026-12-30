@@ -61,6 +61,6 @@ class Document extends Model
 
     public function reviewerLabel(): string
     {
-        return $this->reviewer() === Role::Finance ? Role::Finance->label() : 'Manager Program atau Manager MEL';
+        return $this->reviewer() === Role::Finance ? Role::Finance->label() : 'Manager Program atau Tim MEL';
     }
 }

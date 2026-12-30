@@ -56,8 +56,8 @@ class ManagementController extends Controller
                 'ends_on.after_or_equal' => 'Tanggal selesai proyek tidak boleh lebih awal dari tanggal mulai proyek.',
             ]);
             if (! $program) {
-                $matrixFields = $matrix->validate($request, (int) $fields['donor_id']);
-                $coordinator = $this->validateCoordinator($request);
+                $matrixFields = $matrix->validate($request, (int) $fields['donor_id'], required: true);
+                $coordinator = $this->validateCoordinator($request, required: true);
             }
 
             $current->fill($fields);
@@ -125,17 +125,18 @@ class ManagementController extends Controller
         return to_route('program', $program)->with('notice', 'Penunjukan Koord disimpan.');
     }
 
-    private function validateCoordinator(Request $request): array
+    private function validateCoordinator(Request $request, bool $required = false): array
     {
         if ($request->input('users') === [null]) {
             $request->merge(['users' => []]);
         }
 
         return $request->validate([
-            'users' => ['sometimes', 'array', 'list', 'max:1'],
+            'users' => [$required ? 'required' : 'sometimes', 'array', 'list', 'max:1'],
             'users.*' => ['integer', 'min:1'],
             'note' => ['nullable', 'string', 'max:500'],
         ], [
+            'users.required' => 'Pilih Koord untuk proyek ini.',
             'users.max' => 'Pilih satu Koord untuk proyek ini.',
         ]);
     }

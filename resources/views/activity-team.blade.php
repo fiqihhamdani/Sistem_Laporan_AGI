@@ -19,7 +19,7 @@
                         <span>{{ $person->name }}</span>
                     </label>
                 @empty
-                    <p class="muted entry-schedule-note">Belum ada akun Staf Lapangan aktif. Manager MEL dapat menyiapkan akun dari menu Pengguna.</p>
+                    <p class="muted entry-schedule-note">Belum ada akun Staf Lapangan aktif. Tim MEL dapat menyiapkan akun dari menu Pengguna.</p>
                 @endforelse
                 <x-field-error name="staff" />
             </fieldset>

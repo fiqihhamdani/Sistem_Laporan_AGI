@@ -7,7 +7,7 @@
         <label>Alamat email<input type="email" name="email" value="{{ old('email', $account->email) }}" required></label>
         @if($account->id === auth()->id())
             <input type="hidden" name="role" value="mel"><input type="hidden" name="active" value="1">
-            <p class="muted">Manager MEL · Aktif</p>
+            <p class="muted">Tim MEL · Aktif</p>
         @else
             <div class="form-grid">
                 <label>Peran<select name="role">

@@ -21,6 +21,16 @@ class Donor extends Model
         return $this->belongsToMany(Program::class, 'program_fundings')->whereColumn('programs.donor_id', '!=', 'program_fundings.donor_id');
     }
 
+    public function fundings(): HasMany
+    {
+        return $this->hasMany(ProgramFunding::class);
+    }
+
+    public function isUsed(): bool
+    {
+        return $this->programs()->exists() || $this->fundings()->exists();
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         $visible = fn (Builder $programs) => $programs->visibleTo($user);

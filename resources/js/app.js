@@ -241,25 +241,14 @@ if (reviewQueue) {
 }
 
 const programDraft = document.querySelector('[data-program-draft]');
-const programPreview = document.querySelector('[data-program-preview]');
-if (programDraft && programPreview) {
+if (programDraft) {
+    const description = programDraft.elements.description;
     const count = programDraft.querySelector('[data-description-count]');
-    const namePreview = programPreview.querySelector('[data-program-name]');
-    const descriptionPreview = programPreview.querySelector('[data-program-description]');
+    const updateCount = () => { count.textContent = description.value.length + ' / ' + description.maxLength; };
 
-    function updatePreview() {
-        const name = programDraft.elements.name.value.trim();
-        const description = programDraft.elements.description.value;
-        count.hidden = false;
-        count.textContent = description.length + ' / 5000';
-        programPreview.hidden = !name && !description.trim();
-        namePreview.textContent = name || 'Nama proyek';
-        descriptionPreview.hidden = !description.trim();
-        descriptionPreview.textContent = description.trim();
-    }
-
-    programDraft.addEventListener('input', updatePreview);
-    updatePreview();
+    count.hidden = false;
+    description.addEventListener('input', updateCount);
+    updateCount();
 }
 
 const projectPeriod = document.querySelector('[data-project-period]');

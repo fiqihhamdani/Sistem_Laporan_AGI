@@ -25,7 +25,7 @@
         </section>
         <main class="login-main">
             <h1>Masuk ke ruang kerja</h1>
-            <p class="muted">Gunakan akun yang diberikan oleh Manager MEL.</p>
+            <p class="muted">Gunakan akun yang diberikan oleh Tim MEL.</p>
             <x-messages />
             <form method="post" action="{{ route('login.submit') }}" class="form-stack">
                 @csrf
