@@ -1,13 +1,15 @@
 <x-layout :title="$program->name" section="Proyek">
-    <x-cinematic.page-heading :title="$program->name" :description="$program->description" :back="route('programs')" back-label="Semua proyek">
-            @can('assign', \App\Models\Program::class)<a class="button secondary" href="{{ route('program.team', $program) }}">Tentukan Kepala Program</a>@endcan
-            @can('manage', \App\Models\Program::class)
-                <a class="button secondary" href="{{ route('program.edit', $program) }}">Ubah proyek</a>
-                <a class="button secondary destructive-link" href="{{ route('program.delete', $program) }}">Hapus proyek</a>
-            @endcan
-            @can('create', \App\Models\Program::class)
-                <a class="button primary" href="{{ route('activity.new', $program) }}"><x-icon name="plus" :size="18" /> Kegiatan baru</a>
-            @endcan
+    <x-cinematic.page-heading class="project-heading" :title="$program->name" :description="$program->description" :back="route('programs')" back-label="Semua proyek">
+        @can('assign', \App\Models\Program::class)
+            <a class="button secondary" href="{{ route('program.team', $program) }}">Tentukan Kepala Program</a>
+        @endcan
+        @can('manage', \App\Models\Program::class)
+            <a class="button secondary" href="{{ route('program.edit', $program) }}">Ubah proyek</a>
+            <a class="button secondary destructive-link" href="{{ route('program.delete', $program) }}">Hapus proyek</a>
+        @endcan
+        @can('create', \App\Models\Program::class)
+            <a class="button primary" href="{{ route('activity.new', $program) }}"><x-icon name="plus" :size="18" /> Kegiatan baru</a>
+        @endcan
     </x-cinematic.page-heading>
     @can('assign', \App\Models\Program::class)
         <p class="matrix-action"><a class="button secondary" href="{{ route('program.matrix', $program) }}">Atur matriks proyek</a></p>
