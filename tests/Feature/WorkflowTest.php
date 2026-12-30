@@ -480,10 +480,10 @@ class WorkflowTest extends TestCase
     public function test_manager_program_can_manage_donors_and_protects_project_funding(): void
     {
         $this->actingAs($this->manager)->get(route('donor.new'))->assertOk()->assertSee('Donor yang baru didaftarkan')
-            ->assertSee($this->donor->name);
-        $this->post(route('donor.create'), ['name' => 'Donor Mandiri', 'next' => 'catalog'])
-            ->assertRedirect(route('donors'));
+            ->assertSee($this->donor->name)->assertSee('Simpan dan lanjut ke proyek')->assertDontSee('value="catalog"', false);
+        $response = $this->post(route('donor.create'), ['name' => 'Donor Mandiri', 'next' => 'catalog']);
         $donor = Donor::where('name', 'Donor Mandiri')->sole();
+        $response->assertRedirect(route('program.new', ['donor' => $donor->id]));
         $this->get(route('donors'))->assertOk()->assertSee(route('donor.edit', $donor))->assertSee(route('donor.delete', $donor));
         $this->get(route('donor.edit', $donor))->assertOk()->assertSee('Donor Mandiri');
         $this->patch(route('donor.update', $donor), ['name' => $this->donor->name])->assertSessionHasErrors('name');
@@ -584,7 +584,7 @@ class WorkflowTest extends TestCase
     public function test_project_matrix_connects_multiple_donors_locations_and_pics_without_changing_activity_access(): void
     {
         $this->program->update(['donor_id' => $this->donor->id, 'starts_on' => '2026-01-01', 'ends_on' => '2027-12-31']);
-        $this->actingAs($this->mel)->get(route('program.matrix.donor.new', $this->program))->assertOk()->assertSee('Simpan donor');
+        $this->actingAs($this->mel)->get(route('program.matrix.donor.new', $this->program))->assertOk()->assertSee('Simpan dan kembali ke matriks');
         $this->post(route('program.matrix.donor.create', $this->program), ['name' => 'Donor pendamping'])
             ->assertRedirect(route('program.matrix', $this->program));
         $cofunder = Donor::query()->where('name', 'Donor pendamping')->firstOrFail();

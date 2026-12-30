@@ -209,6 +209,9 @@
     border-top: 1px solid var(--line);
 }
 .entry-actions .button { min-height: 44px; }
+.form-submit-actions .button { min-inline-size: 6.5rem; }
+.form-submit-actions .button.primary { min-inline-size: 10rem; }
+.form-submit-actions .button svg { flex: none; }
 .entry-form [aria-invalid] { border-color: var(--accent); }
 .field-error { color: var(--accent); }
 .entry-requirements {
@@ -341,6 +344,7 @@
 
 .description-meta { display: flex; justify-content: space-between; gap: .4rem; }
 .project-form-actions { grid-column: 1 / -1; }
+.project-identity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .matrix-form-heading { padding-block: .25rem; }
 .matrix-form-heading p { margin-top: .3rem; }
 .donor-directory-row { flex-wrap: wrap; }
@@ -357,10 +361,24 @@
 }
 
 .project-matrix-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; }
+.project-matrix-create .matrix-team-panel { grid-column: 1 / -1; }
+.project-matrix-create .matrix-team-panel [data-report-rows] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.project-matrix-create .matrix-team-panel .report-fields { grid-template-columns: minmax(0, 1fr); }
+.matrix-funding-panel .report-fields > label:first-child { grid-column: 1 / -1; }
+.button.secondary.matrix-add-row { background: transparent; border-style: dashed; color: var(--accent); }
+.button.secondary.matrix-add-row:hover { background: var(--accent-wash); }
 .matrix-action { margin-bottom: 1rem; }
 .matrix-list { display: grid; gap: .4rem; list-style: none; margin: 0; padding: 0; }
 .matrix-note { display: block; color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }
 
 @media (max-width: 960px) {
     .project-matrix-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+    .project-identity-grid { grid-template-columns: minmax(0, 1fr); }
+    .form-submit-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+    .form-submit-actions .button, .form-submit-actions .button.primary { min-inline-size: 0; }
 }

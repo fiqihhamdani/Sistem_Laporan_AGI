@@ -20,12 +20,12 @@
                 <small class="muted" id="donor-name-help">Gunakan nama resmi agar donor mudah ditemukan saat memilih pendanaan proyek.</small>
                 <x-field-error name="name" />
             </label>
-            <div class="entry-actions">
+            <div class="entry-actions form-submit-actions">
                 <a class="button secondary" href="{{ $back }}">Batal</a>
-                <button class="button primary" type="submit">{{ $program || $donor->exists ? 'Simpan donor' : 'Simpan dan lanjut ke proyek' }}</button>
-                @if(!$program && !$donor->exists)
-                    <button class="button secondary" type="submit" name="next" value="catalog">Simpan donor</button>
-                @endif
+                <button class="button primary" type="submit">
+                    <span>{{ $donor->exists ? 'Simpan perubahan' : ($program ? 'Simpan dan kembali ke matriks' : 'Simpan dan lanjut ke proyek') }}</span>
+                    <x-icon :name="$donor->exists ? 'check' : 'arrow'" :size="17" />
+                </button>
             </div>
         </form>
 

@@ -32,5 +32,5 @@
             </label>
         @endforeach
     </div>
-    <button class="button secondary" type="button" data-report-remove hidden>Buang baris</button>
+    <button class="button secondary" type="button" data-report-remove hidden>Hapus baris</button>
 </div>

@@ -19,5 +19,9 @@
     <template>
         <x-project-matrix.row :group="$name" :fields="$fields" index="__index__" />
     </template>
-    <div><button class="button secondary" type="button" data-report-add hidden><x-icon name="plus" :size="16" /> {{ $addLabel }}</button></div>
+    <div>
+        <button class="button secondary matrix-add-row" type="button" data-report-add hidden>
+            <x-icon name="plus" :size="16" /> {{ $addLabel }}
+        </button>
+    </div>
 </section>

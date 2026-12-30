@@ -55,10 +55,6 @@ class DonorController extends Controller
             return to_route('program.matrix', $program)->with('notice', 'Donor disimpan. Pilih donor tersebut di bagian Donor tambahan.');
         }
 
-        if ($request->input('next') === 'catalog') {
-            return to_route('donors')->with('notice', 'Donor disimpan.');
-        }
-
         return to_route('program.new', ['donor' => $donor->id])->with('notice', 'Donor disimpan. Lengkapi data proyek.');
     }
 
